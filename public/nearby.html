@@ -17,7 +17,6 @@
     .row:last-child { border-bottom:none; }
     .filters { display:flex; flex-wrap:wrap; gap:8px; }
     .filters .input { width:auto; flex:1 1 130px; padding:8px 12px; font-size:13.5px; }
-    .mode-btn.active { background:var(--accent-grad); color:var(--on-accent); border-color:transparent; }
     .safety { font-size:12.5px; color:var(--text-muted); background:var(--fill); border-radius:12px; padding:9px 12px; }
     .empty { text-align:center; padding:30px 12px; }
     .empty .big { font-family:var(--font-display); font-size:44px; color:var(--text-faint); line-height:1; margin-bottom:10px; }
@@ -47,9 +46,13 @@
       <input class="input" id="areaName" maxlength="100" placeholder="e.g. Barcelona">
     </div>
 
-    <div class="flex gap-2" style="flex-wrap:wrap;">
-      <button class="btn btn-secondary btn-sm mode-btn active" data-mode="area">Set my area</button>
-      <button class="btn btn-secondary btn-sm mode-btn" data-mode="spot">Add a new spot</button>
+    <!-- A switch for what a click on the map does, not an action button. -->
+    <label class="label" id="mapModeLabel">When you click the map</label>
+    <div class="flex gap-2 items-center" style="flex-wrap:wrap;">
+      <div role="radiogroup" aria-labelledby="mapModeLabel" style="display:inline-flex;background:var(--seg-bg);border-radius:var(--r-seg);padding:4px;gap:2px;">
+        <button class="tab-pill mode-btn active" data-mode="area" role="radio" aria-checked="true">Set my area</button>
+        <button class="tab-pill mode-btn" data-mode="spot" role="radio" aria-checked="false">Add a new spot</button>
+      </div>
       <button class="btn btn-ghost btn-sm" id="locateBtn">Use my approximate location</button>
     </div>
     <div id="mapHint" class="text-muted" style="font-size:12.5px;margin-top:8px;">Click the map to set your area. Click a spot marker to add it as a home spot.</div>
@@ -222,6 +225,7 @@ function pickArea(lat, lng) {
   // Round in the browser too, so the precise point never leaves the device.
   pendingArea = { lat: Math.round(lat * 10) / 10, lng: Math.round(lng * 10) / 10 };
   drawArea(pendingArea.lat, pendingArea.lng);
+  updateMapHint();
 }
 
 async function refreshMapSpots() {
@@ -241,12 +245,21 @@ async function refreshMapSpots() {
   });
 }
 
+function updateMapHint() {
+  document.getElementById('mapHint').textContent = mode === 'spot'
+    ? 'Zoom in and click exactly where the spot or pool is.'
+    : pendingArea
+      ? 'Area picked. Click Save below to keep it.'
+      : 'Click the map to set your area. Click a spot marker to add it as a home spot.';
+}
+
 document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => {
   mode = b.dataset.mode;
-  document.querySelectorAll('.mode-btn').forEach(x => x.classList.toggle('active', x === b));
-  document.getElementById('mapHint').textContent = mode === 'area'
-    ? 'Click the map to set your area. Click a spot marker to add it as a home spot.'
-    : 'Zoom in and click exactly where the spot or pool is.';
+  document.querySelectorAll('.mode-btn').forEach(x => {
+    x.classList.toggle('active', x === b);
+    x.setAttribute('aria-checked', String(x === b));
+  });
+  updateMapHint();
 });
 
 function pickNewSpot(latlng) {
@@ -293,6 +306,7 @@ document.getElementById('saveArea').onclick = async () => {
   try {
     mine = await api.put('/nearby/me', payload);
     pendingArea = null;
+    updateMapHint();
     fillSetup();
     showSetup(false);
     loadDivers(); loadPosts();
