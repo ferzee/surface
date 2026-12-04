@@ -10,7 +10,7 @@ from django.conf import settings
 
 
 def _secret():
-    return getattr(settings, 'SURFACE_TOKEN_SECRET', 'surface-dev-key-2024').encode()
+    return settings.SURFACE_TOKEN_SECRET.encode()
 
 
 def create_token(user_id):

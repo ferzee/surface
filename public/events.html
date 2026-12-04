@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Events — Surface</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -13,7 +14,7 @@
 <div class="page stack">
   <!-- Header -->
   <div class="flex items-center" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
-    <h1 style="font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:34px;color:#15323D;line-height:1.1;">Events</h1>
+    <h1 style="font-family:var(--font-display);font-weight:400;font-size:34px;color:var(--text);line-height:1.1;">Events</h1>
     <button class="btn btn-primary btn-sm" id="createBtn">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
       Create
@@ -21,7 +22,7 @@
   </div>
 
   <!-- Filter pills -->
-  <div style="display:flex;background:rgba(255,255,255,0.55);border-radius:999px;padding:4px;gap:2px;align-self:flex-start;">
+  <div style="display:flex;background:var(--seg-bg);border-radius:var(--r-seg);padding:4px;gap:2px;align-self:flex-start;">
     <button class="tab-pill active" data-f="upcoming">Upcoming</button>
     <button class="tab-pill" data-f="past">Past</button>
     <button class="tab-pill" data-f="mine">Mine</button>
@@ -68,9 +69,9 @@ function renderEvents() {
   if (!filtered.length) {
     const emptyLabel = { mine: 'No events created yet', upcoming: 'No upcoming events', past: 'No past events', all: 'No events' }[filter] || 'No events';
     el.innerHTML = `<div class="card card-p" style="text-align:center;padding:60px 24px;">
-      <div style="font-family:'Instrument Serif',Georgia,serif;font-size:44px;color:#D0DEE3;line-height:1;margin-bottom:12px;">📅</div>
-      <div style="font-size:15px;font-weight:600;color:#7C95A0;">${emptyLabel}</div>
-      ${filter === 'upcoming' ? '<div style="font-size:13px;color:#93A8B1;margin-top:5px;">Create one to organise a dive session!</div>' : ''}
+      <div style="font-family:var(--font-display);font-size:44px;color:var(--text-faint);line-height:1;margin-bottom:12px;">📅</div>
+      <div style="font-size:15px;font-weight:600;color:var(--text-soft);">${emptyLabel}</div>
+      ${filter === 'upcoming' ? '<div style="font-size:13px;color:var(--text-quiet);margin-top:5px;">Create one to organise a dive session!</div>' : ''}
     </div>`;
     return;
   }
@@ -89,9 +90,9 @@ function eventCard(ev) {
   return `<div class="card animate-in" id="ev-${ev.id}" style="margin-bottom:14px;overflow:hidden;">
     <div style="height:96px;position:relative;background:${grad};">
       <div style="position:absolute;inset:0;background:radial-gradient(140px 80px at 20% 30%,rgba(255,255,255,0.22),transparent);"></div>
-      <div style="position:absolute;left:14px;top:14px;background:rgba(255,255,255,0.92);border-radius:12px;padding:7px 12px;text-align:center;line-height:1.1;min-width:44px;">
-        <div style="font-size:10px;color:#7C95A0;text-transform:uppercase;letter-spacing:.06em;">${mon}</div>
-        <div style="font-family:'Instrument Serif',Georgia,serif;font-size:22px;color:#15323D;">${day}</div>
+      <div style="position:absolute;left:14px;top:14px;background:var(--date-chip);color:var(--text);border-radius:12px;padding:7px 12px;text-align:center;line-height:1.1;min-width:44px;">
+        <div style="font-size:10px;color:var(--text-soft);text-transform:uppercase;letter-spacing:.06em;">${mon}</div>
+        <div style="font-family:var(--font-display);font-size:22px;color:var(--text);">${day}</div>
       </div>
       ${isCreator ? `<span style="position:absolute;right:14px;top:14px;background:rgba(14,42,51,0.4);backdrop-filter:blur(6px);color:#fff;font-size:11px;font-weight:600;padding:5px 11px;border-radius:999px;">You're hosting</span>` : ''}
       ${isPast ? `<span style="position:absolute;right:14px;top:14px;background:rgba(14,42,51,0.3);backdrop-filter:blur(6px);color:rgba(255,255,255,0.8);font-size:11px;padding:5px 10px;border-radius:999px;">Past</span>` : ''}
@@ -99,27 +100,27 @@ function eventCard(ev) {
     <div style="padding:16px 18px;">
       <div class="flex items-start" style="justify-content:space-between;gap:10px;">
         <div class="flex-1">
-          <div style="font-weight:600;font-size:16.5px;color:#15323D;">${escHtml(ev.title)}</div>
-          <div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:#7C95A0;">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#7C95A0" stroke-width="1.7"/><path d="M12 8v4l2.5 1.5" stroke="#7C95A0" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <div style="font-weight:600;font-size:16.5px;color:var(--text);">${escHtml(ev.title)}</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;color:var(--text-soft);">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" style="color:var(--text-soft)" stroke-width="1.7"/><path d="M12 8v4l2.5 1.5" stroke="currentColor" style="color:var(--text-soft)" stroke-width="1.7" stroke-linecap="round"/></svg>
             ${fmt.date(ev.event_date)} · ${d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}
           </div>
-          ${ev.location ? `<div style="display:flex;align-items:center;gap:6px;margin-top:4px;font-size:13px;color:#7C95A0;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" stroke="#7C95A0" stroke-width="1.7"/></svg>${escHtml(ev.location)} · by <a href="/profile.html?id=${ev.creator_id}" style="color:#2E7D97;text-decoration:none;font-weight:500;">${escHtml(ev.creator_name)}</a></div>` : ''}
-          ${ev.description ? `<p style="font-size:14px;color:#5B7682;margin-top:10px;line-height:1.5;">${escHtml(ev.description)}</p>` : ''}
+          ${ev.location ? `<div style="display:flex;align-items:center;gap:6px;margin-top:4px;font-size:13px;color:var(--text-soft);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" stroke="currentColor" style="color:var(--text-soft)" stroke-width="1.7"/></svg>${escHtml(ev.location)} · by <a href="/profile.html?id=${ev.creator_id}" style="color:var(--accent);text-decoration:none;font-weight:500;">${escHtml(ev.creator_name)}</a></div>` : ''}
+          ${ev.description ? `<p style="font-size:14px;color:var(--text-muted);margin-top:10px;line-height:1.5;">${escHtml(ev.description)}</p>` : ''}
         </div>
-        ${isCreator && !isPast ? `<button class="btn btn-ghost btn-sm" style="color:#C8D8DE;padding:4px 8px;" onclick="deleteEvent(${ev.id})">✕</button>` : ''}
+        ${isCreator && !isPast ? `<button class="btn btn-ghost btn-sm" style="color:var(--text-faint);padding:4px 8px;" onclick="deleteEvent(${ev.id})">✕</button>` : ''}
       </div>
-      <div class="flex items-center" style="margin-top:14px;padding-top:14px;border-top:1px solid #F0F5F7;">
-        <div style="display:flex;align-items:center;gap:5px;font-size:13px;color:#7C95A0;">
+      <div class="flex items-center" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line);flex-wrap:wrap;row-gap:10px;column-gap:12px;">
+        <div style="display:flex;align-items:center;gap:5px;font-size:13px;color:var(--text-soft);white-space:nowrap;">
           ${ev.discipline ? `<span class="badge badge-${ev.discipline}" style="margin-right:6px;">${fmt.disciplineLabel(ev.discipline)}</span>` : ''}
-          <strong style="color:#15323D;">${ev.going_count}</strong> going${ev.maybe_count ? `, <strong style="color:#15323D;">${ev.maybe_count}</strong> maybe` : ''}
+          <strong style="color:var(--text);">${ev.going_count}</strong> going${ev.maybe_count ? `, <strong style="color:var(--text);">${ev.maybe_count}</strong> maybe` : ''}
           ${ev.max_participants ? ` · max ${ev.max_participants}` : ''}
         </div>
         ${!isPast && !isCreator ? `
-          <div class="flex gap-2" style="margin-left:auto;">
+          <div class="flex gap-2" style="margin-left:auto;flex-wrap:nowrap;">
             <button class="rsvp-btn ${status==='going'?'active-going':''}" onclick="rsvp(${ev.id},'going')">Going</button>
             <button class="rsvp-btn ${status==='maybe'?'active-maybe':''}" onclick="rsvp(${ev.id},'maybe')">Maybe</button>
-            ${status ? `<button class="btn btn-ghost btn-sm text-muted" onclick="rsvp(${ev.id},'not_going')">Can't go</button>` : ''}
+            ${status ? `<button class="btn btn-ghost btn-sm text-muted" style="white-space:nowrap;" onclick="rsvp(${ev.id},'not_going')">Can't go</button>` : ''}
           </div>
         ` : ''}
       </div>

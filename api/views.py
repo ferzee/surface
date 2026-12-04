@@ -12,8 +12,9 @@ from django.views.decorators.csrf import csrf_exempt
 
 from .auth import check_password, create_token, hash_password, verify_token
 from .emails import send_notification_email
-from .models import (BuddyRequest, Comment, Dive, Event, EventParticipant,
+from .models import (Block, BuddyRequest, Comment, Dive, Event, EventParticipant,
                      Message, Notification, Post, PostLike, User)
+from .nearby import blocked_ids, is_blocked_between
 
 COLORS = ['#0891b2', '#0e7490', '#1d4ed8', '#7c3aed', '#059669', '#b45309', '#be185d']
 CERT_OPTIONS = {
@@ -52,6 +53,14 @@ def require_auth(view_func):
 HEADER_COLOR_KEYS = {'ocean', 'teal', 'midnight', 'slate', 'seafoam', 'dusk'}
 
 
+def _json_list(raw):
+    try:
+        val = json.loads(raw) if raw else []
+        return val if isinstance(val, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
 def user_dict(user):
     try:
         certs = json.loads(user.certifications) if user.certifications else []
@@ -70,6 +79,9 @@ def user_dict(user):
         'diving_since': user.diving_since,
         'dive_school': user.dive_school,
         'notify_by_email': user.notify_by_email,
+        'home_area': user.home_area,
+        'disciplines': _json_list(user.disciplines),
+        'comfort_depth': user.comfort_depth,
         'created_at': user.created_at.isoformat() if user.created_at else None,
     }
 
@@ -82,8 +94,13 @@ def rows_as_dicts(cursor):
 # ── Static file serving ───────────────────────────────────────────────────────
 
 def serve_public(request, filepath='index.html'):
-    path = PUBLIC_DIR / filepath
-    if not path.exists() or not path.is_file():
+    # filepath arrives percent-decoded, so it can contain "../" or start with
+    # "/". Resolve it and refuse anything that lands outside public/.
+    try:
+        path = (PUBLIC_DIR / filepath).resolve()
+    except (OSError, ValueError):
+        raise Http404
+    if not path.is_relative_to(PUBLIC_DIR.resolve()) or not path.is_file():
         raise Http404
     mime, _ = mimetypes.guess_type(str(path))
     return FileResponse(open(path, 'rb'), content_type=mime or 'text/plain')
@@ -211,7 +228,8 @@ def search_users(request):
     q = (request.GET.get('q') or '').strip()
     if not q:
         return JsonResponse([], safe=False)
-    users = User.objects.filter(username__icontains=q).exclude(id=request.user_id)[:10]
+    hidden = blocked_ids(request.user_id) | {request.user_id}
+    users = User.objects.filter(username__icontains=q).exclude(id__in=hidden)[:10]
     return JsonResponse([{
         'id': u.id, 'username': u.username, 'bio': u.bio,
         'location': u.location, 'avatar_color': u.avatar_color, 'avatar': u.avatar,
@@ -223,6 +241,10 @@ def get_user(request, id):
     try:
         user = User.objects.get(id=id)
     except User.DoesNotExist:
+        return JsonResponse({'error': 'User not found'}, status=404)
+    # Someone who blocked you looks like they don't exist. People you blocked stay
+    # visible to you, so you can unblock them from their profile.
+    if Block.objects.filter(blocker_id=id, blocked_id=request.user_id).exists():
         return JsonResponse({'error': 'User not found'}, status=404)
 
     rel = BuddyRequest.objects.filter(
@@ -243,8 +265,13 @@ def get_user(request, id):
     if rel:
         rel_data = {'id': rel.id, 'status': rel.status, 'sender_id': rel.sender_id}
 
+    profile = user_dict(user)
+    if id != request.user_id:
+        profile.pop('email')  # don't hand every member's email to every other member
+        profile.pop('notify_by_email')
+    profile['blocked_by_me'] = Block.objects.filter(blocker_id=request.user_id, blocked_id=id).exists()
     return JsonResponse({
-        **user_dict(user),
+        **profile,
         'buddyRelation': rel_data,
         'records': records,
         'buddyCount': buddy_count,
@@ -498,6 +525,10 @@ def buddy_request(request, id):
         tid = int(id)
         if tid == uid:
             return JsonResponse({'error': "Can't buddy yourself"}, status=400)
+        if not User.objects.filter(id=tid).exists():
+            return JsonResponse({'error': 'User not found'}, status=404)
+        if is_blocked_between(uid, tid):
+            return JsonResponse({'error': "Can't send a request to this user"}, status=400)
         existing = BuddyRequest.objects.filter(
             Q(sender_id=uid, receiver_id=tid) | Q(sender_id=tid, receiver_id=uid)
         ).first()
@@ -639,7 +670,7 @@ def inbox(request):
 
     notifs = list(
         Notification.objects.filter(recipient_id=uid)
-        .select_related('actor', 'post')
+        .select_related('actor', 'post', 'buddy_post__spot')
         .order_by('-created_at')[:100]
     )
     notif_items = []
@@ -660,6 +691,10 @@ def inbox(request):
             item['post_excerpt'] = (n.post.content[:80] + '…') if n.post and len(n.post.content) > 80 else (n.post.content if n.post else '')
         if n.buddy_request_id:
             item['buddy_request_id'] = n.buddy_request_id
+        if n.buddy_post_id:
+            item['buddy_post_id'] = n.buddy_post_id
+            item['buddy_post_spot'] = n.buddy_post.spot.name
+            item['buddy_post_date'] = n.buddy_post.dive_date.isoformat()
         notif_items.append(item)
 
     # One row per conversation (latest message per partner), grouped in Python
@@ -751,6 +786,8 @@ def conversation(request, user_id):
             return JsonResponse({'error': 'Content required'}, status=400)
         if not User.objects.filter(id=user_id).exists():
             return JsonResponse({'error': 'User not found'}, status=404)
+        if is_blocked_between(uid, user_id):
+            return JsonResponse({'error': "Can't message this user"}, status=403)
         msg = Message.objects.create(sender_id=uid, receiver_id=user_id, content=content)
         return JsonResponse({
             'id': msg.id,

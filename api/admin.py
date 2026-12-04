@@ -50,3 +50,37 @@ class EventAdmin(admin.ModelAdmin):
 class EventParticipantAdmin(admin.ModelAdmin):
     list_display = ('event', 'user', 'status')
     list_filter = ('status',)
+
+
+from .models import Block, BuddyPost, BuddyPostReply, DiveSpot, UserSpot  # noqa: E402
+
+
+@admin.register(DiveSpot)
+class DiveSpotAdmin(admin.ModelAdmin):
+    list_display = ('name', 'kind', 'country', 'lat', 'lng', 'created_by', 'created_at')
+    list_filter = ('kind',)
+    search_fields = ('name', 'country')
+
+
+@admin.register(UserSpot)
+class UserSpotAdmin(admin.ModelAdmin):
+    list_display = ('user', 'spot', 'created_at')
+    search_fields = ('user__username', 'spot__name')
+
+
+@admin.register(BuddyPost)
+class BuddyPostAdmin(admin.ModelAdmin):
+    list_display = ('author', 'spot', 'dive_date', 'discipline', 'closed', 'created_at')
+    list_filter = ('discipline', 'closed')
+    search_fields = ('author__username', 'spot__name', 'note')
+
+
+@admin.register(BuddyPostReply)
+class BuddyPostReplyAdmin(admin.ModelAdmin):
+    list_display = ('post', 'user', 'created_at')
+
+
+@admin.register(Block)
+class BlockAdmin(admin.ModelAdmin):
+    list_display = ('blocker', 'blocked', 'created_at')
+    search_fields = ('blocker__username', 'blocked__username')

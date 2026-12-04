@@ -132,18 +132,30 @@ function renderNav(activePage) {
   const initials = (user.username || '?').slice(0, 2).toUpperCase();
   const navAvatarHtml = user.avatar
     ? `<img src="${user.avatar}" style="width:30px;height:30px;border-radius:9px;object-fit:cover;" alt="">`
-    : `<div class="avatar" style="width:30px;height:30px;background:${grad};font-size:11px;">${initials}</div>`;
+    : `<div class="avatar" style="width:30px;height:30px;border-radius:9px;background:${grad};font-size:11px;">${initials}</div>`;
 
   const inboxSvg = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <path d="M22 12h-6l-2 3h-4l-2-3H2"/>
     <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
   </svg>`;
-  const inboxBadge = (id) => `<span id="${id}" style="display:none;position:absolute;top:4px;right:5px;width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,#2E7D97,#1C5A72);border:2px solid #F7FBFC;"></span>`;
+  const inboxBadge = (id) => `<span id="${id}" style="display:none;position:absolute;top:4px;right:5px;width:9px;height:9px;border-radius:50%;background:var(--accent-grad);border:2px solid var(--bg-solid);"></span>`;
 
   const brandSvg = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none">
     <path d="M3 13c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
     <path d="M3 18c2.2 0 2.2-2 4.5-2s2.3 2 4.5 2 2.2-2 4.5-2 2.3 2 4.5 2" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
   </svg>`;
+
+  const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICONS = {
+    feed:    ico('<path d="M4 6h16M4 12h16M4 18h10"/>'),
+    buddies: ico('<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.6c2.2.2 3.6 1.6 4 4.1"/>'),
+    nearby:  ico('<path d="M12 21s7-5.6 7-11.2A7 7 0 0 0 5 9.8C5 15.4 12 21 12 21Z"/><circle cx="12" cy="10" r="2.5"/>'),
+    events:  ico('<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+    sun:     ico('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    moon:    ico('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>'),
+  };
+  const themeIcon = () => document.documentElement.getAttribute('data-theme') === 'dark' ? ICONS.sun : ICONS.moon;
+  const isProfile = activePage === 'profile';
 
   navEl.innerHTML = `
     <nav>
@@ -158,25 +170,27 @@ function renderNav(activePage) {
           <div class="flex gap-2" style="margin-left:8px;">
             <a href="/feed.html"    class="nav-link ${activePage === 'feed'    ? 'active' : ''}">Feed</a>
             <a href="/buddies.html" class="nav-link ${activePage === 'buddies' ? 'active' : ''}">Find Buddies</a>
+            <a href="/nearby.html"  class="nav-link ${activePage === 'nearby'  ? 'active' : ''}">Nearby</a>
             <a href="/events.html"  class="nav-link ${activePage === 'events'  ? 'active' : ''}">Events</a>
           </div>
           <div style="flex:1;max-width:220px;position:relative;margin-left:auto;">
             <input id="ns" type="text" class="input" style="padding:7px 12px;font-size:13px;border-radius:999px;" placeholder="Search divers…">
             <div id="nsr" class="card hidden" style="position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;overflow:hidden;border-radius:16px;padding:6px 0;"></div>
           </div>
-          <a href="/inbox.html" class="nav-inbox-btn ${activePage === 'inbox' ? 'active' : ''}" aria-label="Inbox" style="margin-left:8px;">
+          <button class="nav-theme-btn" data-theme-toggle aria-label="Toggle dark mode" style="margin-left:8px;">${themeIcon()}</button>
+          <a href="/inbox.html" class="nav-inbox-btn ${activePage === 'inbox' ? 'active' : ''}" aria-label="Inbox" style="margin-left:2px;">
             ${inboxSvg}
             ${inboxBadge('navInboxBadge')}
           </a>
           <div style="position:relative;margin-left:8px;">
-            <button id="umBtn" style="display:flex;align-items:center;gap:8px;background:none;border:none;cursor:pointer;padding:6px 10px;border-radius:999px;transition:background .15s;" onmouseover="this.style.background='rgba(46,125,151,0.07)'" onmouseout="this.style.background=''">
+            <button id="umBtn" style="display:flex;align-items:center;gap:8px;background:none;border:none;cursor:pointer;padding:6px 10px;border-radius:999px;transition:background .15s;" onmouseover="this.style.background='var(--accent-soft)'" onmouseout="this.style.background=''">
               ${navAvatarHtml}
-              <span style="font-size:13.5px;font-weight:500;color:#34505B;">${user.username}</span>
-              <svg width="13" height="13" fill="none" stroke="#93A8B1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              <span style="font-size:13.5px;font-weight:500;color:var(--text-2);">${user.username}</span>
+              <svg width="13" height="13" fill="none" stroke="currentColor" style="color:var(--text-soft)" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
             </button>
             <div id="um" class="card hidden" style="position:absolute;right:0;top:calc(100% + 6px);width:168px;overflow:hidden;z-index:60;padding:6px 0;border-radius:18px;">
-              <a href="/profile.html?id=${user.id}" style="display:block;padding:10px 16px;font-size:14px;color:#34505B;text-decoration:none;transition:background .15s;" onmouseover="this.style.background='#F4F9FB'" onmouseout="this.style.background=''">My Profile</a>
-              <button id="logoutBtn" style="width:100%;text-align:left;padding:10px 16px;font-size:14px;color:#c0392b;background:none;border:none;cursor:pointer;font-family:inherit;transition:background .15s;" onmouseover="this.style.background='#FDF3F3'" onmouseout="this.style.background=''">Sign Out</button>
+              <a href="/profile.html?id=${user.id}" style="display:block;padding:10px 16px;font-size:14px;color:var(--text-2);text-decoration:none;transition:background .15s;" onmouseover="this.style.background='var(--fill)'" onmouseout="this.style.background=''">My Profile</a>
+              <button id="logoutBtn" style="width:100%;text-align:left;padding:10px 16px;font-size:14px;color:var(--danger);background:none;border:none;cursor:pointer;font-family:inherit;transition:background .15s;" onmouseover="this.style.background='var(--danger-soft)'" onmouseout="this.style.background=''">Sign Out</button>
             </div>
           </div>
         </div>
@@ -186,11 +200,7 @@ function renderNav(activePage) {
           ${inboxSvg}
           ${inboxBadge('navInboxBadgeIcon')}
         </a>
-        <button id="navHamburger" class="nav-hamburger" aria-label="Toggle menu">
-          <svg id="hamburgerIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
-          </svg>
-        </button>
+        <button id="navHamburger" class="nav-hamburger" aria-label="Account menu" aria-expanded="false">${navAvatarHtml}</button>
       </div>
 
       <!-- Mobile drawer -->
@@ -199,18 +209,42 @@ function renderNav(activePage) {
           <input id="nsm" type="text" class="input" style="padding:7px 12px;font-size:13px;border-radius:999px;" placeholder="Search divers…">
           <div id="nsmr" class="card hidden" style="position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;overflow:hidden;border-radius:16px;padding:6px 0;"></div>
         </div>
-        <a href="/feed.html"    class="nav-link nav-link-block ${activePage === 'feed'    ? 'active' : ''}">Feed</a>
-        <a href="/buddies.html" class="nav-link nav-link-block ${activePage === 'buddies' ? 'active' : ''}">Find Buddies</a>
-        <a href="/events.html"  class="nav-link nav-link-block ${activePage === 'events'  ? 'active' : ''}">Events</a>
-        <div style="border-top:1px solid #EEF4F6;margin:10px 0;"></div>
-        <a href="/profile.html?id=${user.id}" style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;text-decoration:none;color:#34505B;font-size:14px;font-weight:500;transition:background .15s;" onmouseover="this.style.background='#F4F9FB'" onmouseout="this.style.background=''">
+        <div class="nav-drawer-links">
+          <a href="/feed.html"    class="nav-link nav-link-block ${activePage === 'feed'    ? 'active' : ''}">Feed</a>
+          <a href="/buddies.html" class="nav-link nav-link-block ${activePage === 'buddies' ? 'active' : ''}">Find Buddies</a>
+          <a href="/nearby.html"  class="nav-link nav-link-block ${activePage === 'nearby'  ? 'active' : ''}">Nearby</a>
+          <a href="/events.html"  class="nav-link nav-link-block ${activePage === 'events'  ? 'active' : ''}">Events</a>
+          <div style="border-top:1px solid var(--line);margin:10px 0;"></div>
+        </div>
+        <a href="/profile.html?id=${user.id}" style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;text-decoration:none;color:var(--text-2);font-size:14px;font-weight:500;transition:background .15s;" onmouseover="this.style.background='var(--fill)'" onmouseout="this.style.background=''">
           ${navAvatarHtml}
           <span>${user.username}</span>
         </a>
-        <button id="logoutBtnM" style="width:100%;text-align:left;padding:8px 14px;font-size:14px;color:#c0392b;background:none;border:none;cursor:pointer;font-family:inherit;border-radius:14px;transition:background .15s;" onmouseover="this.style.background='#FDF3F3'" onmouseout="this.style.background=''">Sign Out</button>
+        <button data-theme-toggle style="width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 14px;font-size:14px;font-weight:500;color:var(--text-2);background:none;border:none;cursor:pointer;font-family:inherit;border-radius:14px;"><span class="theme-ico" style="display:flex;width:20px;height:20px;">${themeIcon()}</span><span class="theme-label">${document.documentElement.getAttribute('data-theme') === 'dark' ? 'Light mode' : 'Dark mode'}</span></button>
+        <button id="logoutBtnM" style="width:100%;text-align:left;padding:8px 14px;font-size:14px;color:var(--danger);background:none;border:none;cursor:pointer;font-family:inherit;border-radius:14px;transition:background .15s;" onmouseover="this.style.background='var(--danger-soft)'" onmouseout="this.style.background=''">Sign Out</button>
       </div>
     </nav>
+    <div class="tabbar" role="navigation" aria-label="Main">
+      <a href="/feed.html"    class="${activePage === 'feed'    ? 'active' : ''}">${ICONS.feed}Feed</a>
+      <a href="/buddies.html" class="${activePage === 'buddies' ? 'active' : ''}">${ICONS.buddies}Buddies</a>
+      <a href="/nearby.html"  class="${activePage === 'nearby'  ? 'active' : ''}">${ICONS.nearby}Nearby</a>
+      <a href="/events.html"  class="${activePage === 'events'  ? 'active' : ''}">${ICONS.events}Events</a>
+      <a href="/profile.html?id=${user.id}" class="${isProfile ? 'active' : ''}"><span style="display:flex;width:22px;height:22px;border-radius:7px;overflow:hidden;${isProfile ? 'box-shadow:0 0 0 2px var(--accent);' : ''}">${navAvatarHtml.replace(/30px/g, '22px').replace('border-radius:9px', 'border-radius:7px').replace('font-size:11px', 'font-size:9px')}</span>Me</a>
+    </div>
   `;
+  document.body.classList.add('has-tabbar');
+
+  navEl.querySelectorAll('[data-theme-toggle]').forEach(btn => btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('surface_theme', next); } catch {}
+    navEl.querySelectorAll('[data-theme-toggle]').forEach(b => {
+      const ic = b.querySelector('.theme-ico'); const lb = b.querySelector('.theme-label');
+      if (ic) { ic.innerHTML = themeIcon(); lb.textContent = next === 'dark' ? 'Light mode' : 'Dark mode'; }
+      else b.innerHTML = themeIcon();
+    });
+  }));
 
   // Desktop user menu
   document.getElementById('umBtn').addEventListener('click', (e) => {
@@ -223,13 +257,10 @@ function renderNav(activePage) {
   // Mobile hamburger
   const hamburger = document.getElementById('navHamburger');
   const drawer    = document.getElementById('navDrawer');
-  const icon      = document.getElementById('hamburgerIcon');
   hamburger.addEventListener('click', (e) => {
     e.stopPropagation();
     const open = drawer.classList.toggle('open');
-    icon.innerHTML = open
-      ? `<line x1="4" y1="4" x2="20" y2="20"/><line x1="20" y1="4" x2="4" y2="20"/>`
-      : `<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>`;
+    hamburger.setAttribute('aria-expanded', open ? 'true' : 'false');
   });
   document.getElementById('logoutBtnM').addEventListener('click', () => Auth.logout());
 
@@ -246,7 +277,7 @@ function renderNav(activePage) {
           const results = await api.get(`/users/search?q=${encodeURIComponent(q)}`);
           if (!results.length) { dd.classList.add('hidden'); return; }
           dd.innerHTML = results.map(u => `
-            <a href="/profile.html?id=${u.id}" style="display:flex;align-items:center;gap:10px;padding:10px 14px;text-decoration:none;color:#34505B;transition:background .15s;" onmouseover="this.style.background='#F4F9FB'" onmouseout="this.style.background=''">
+            <a href="/profile.html?id=${u.id}" style="display:flex;align-items:center;gap:10px;padding:10px 14px;text-decoration:none;color:var(--text-2);transition:background .15s;" onmouseover="this.style.background='var(--fill)'" onmouseout="this.style.background=''">
               ${fmt.avatar(u.username, u.avatar_color, 28, u.avatar || null)}
               <span style="font-size:13.5px;font-weight:500;">${u.username}</span>
             </a>
@@ -339,7 +370,7 @@ function openDiveLogger(onLogged) {
               <input class="input" type="number" id="dlMins" min="0" placeholder="0" style="text-align:center">
               <div class="text-xs text-muted mt-1" style="text-align:center">minutes</div>
             </div>
-            <span style="font-size:22px;color:#C8D8DE;padding-bottom:20px">:</span>
+            <span style="font-size:22px;color:var(--text-faint);padding-bottom:20px">:</span>
             <div class="flex-1">
               <input class="input" type="number" id="dlSecs" min="0" max="59" placeholder="00" style="text-align:center">
               <div class="text-xs text-muted mt-1" style="text-align:center">seconds</div>

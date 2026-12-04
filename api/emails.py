@@ -6,6 +6,7 @@ SUBJECTS = {
     'comment': '{actor} commented on your post',
     'buddy_request': '{actor} sent you a buddy request',
     'buddy_accepted': '{actor} accepted your buddy request',
+    'buddy_post_reply': '{actor} wants to dive with you',
 }
 
 BODIES = {
@@ -13,6 +14,7 @@ BODIES = {
     'comment': '{actor} commented on your post on Surface.',
     'buddy_request': '{actor} sent you a buddy request on Surface.',
     'buddy_accepted': '{actor} accepted your buddy request on Surface.',
+    'buddy_post_reply': '{actor} answered your "looking for a buddy" post on Surface.',
 }
 
 

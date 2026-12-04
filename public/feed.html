@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Feed — Surface</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -64,12 +65,12 @@ function renderPost(post) {
         <div class="flex-1" style="min-width:0;">
           <div class="flex items-center gap-2" style="justify-content:space-between;">
             <div>
-              <a href="/profile.html?id=${post.user_id}" style="font-weight:600;font-size:15px;color:#15323D;text-decoration:none;">${escHtml(post.username)}</a>
-              <span style="font-size:12.5px;color:#93A8B1;margin-left:8px;">${fmt.timeAgo(post.created_at)}</span>
+              <a href="/profile.html?id=${post.user_id}" style="font-weight:600;font-size:15px;color:var(--text);text-decoration:none;">${escHtml(post.username)}</a>
+              <span style="font-size:12.5px;color:var(--text-quiet);margin-left:8px;">${fmt.timeAgo(post.created_at)}</span>
             </div>
-            ${isOwn ? `<button class="btn btn-ghost btn-sm" style="color:#C8D8DE;padding:4px 8px;border-radius:8px;" onclick="deletePost(${post.id})">✕</button>` : ''}
+            ${isOwn ? `<button class="btn btn-ghost btn-sm" style="color:var(--text-faint);padding:4px 8px;border-radius:8px;" onclick="deletePost(${post.id})">✕</button>` : ''}
           </div>
-          <p style="margin-top:8px;font-size:14.5px;line-height:1.55;color:#34505B;white-space:pre-wrap;word-break:break-word;">${escHtml(post.content)}</p>
+          <p style="margin-top:8px;font-size:14.5px;line-height:1.55;color:var(--text-2);white-space:pre-wrap;word-break:break-word;">${escHtml(post.content)}</p>
           <div class="post-actions">
             <button class="post-action ${liked ? 'liked' : ''}" id="like-${post.id}" onclick="toggleLike(${post.id})">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="${liked ? '#e05b5b' : 'none'}"><path d="M12 20s-7-4.3-7-9.5A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.5C19 15.7 12 20 12 20Z" stroke="currentColor" stroke-width="1.8"/></svg>
@@ -82,7 +83,7 @@ function renderPost(post) {
           </div>
         </div>
       </div>
-      <div id="comments-${post.id}" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid #F0F5F7;"></div>
+      <div id="comments-${post.id}" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line);"></div>
     </div>
   `;
 }
@@ -93,15 +94,15 @@ async function loadFeed() {
     const list = document.getElementById('feedList');
     if (!posts.length) {
       list.innerHTML = `<div style="padding:60px 24px;text-align:center;">
-        <div style="font-family:'Instrument Serif',Georgia,serif;font-size:48px;color:#D0DEE3;line-height:1;margin-bottom:12px;">∿</div>
-        <div style="font-size:15px;font-weight:600;color:#7C95A0;">Your feed is empty</div>
-        <div style="font-size:13px;color:#93A8B1;margin-top:5px;">Add some buddies to see their posts here</div>
+        <div style="font-family:var(--font-display);font-size:48px;color:var(--text-faint);line-height:1;margin-bottom:12px;">∿</div>
+        <div style="font-size:15px;font-weight:600;color:var(--text-soft);">Your feed is empty</div>
+        <div style="font-size:13px;color:var(--text-quiet);margin-top:5px;">Add some buddies to see their posts here</div>
       </div>`;
       return;
     }
     list.innerHTML = posts.map(renderPost).join('');
   } catch(e) {
-    document.getElementById('feedList').innerHTML = '<div style="padding:28px;text-align:center;color:#93A8B1;font-size:14px;">Failed to load feed</div>';
+    document.getElementById('feedList').innerHTML = '<div style="padding:28px;text-align:center;color:var(--text-quiet);font-size:14px;">Failed to load feed</div>';
   }
 }
 
@@ -127,14 +128,14 @@ function deletePost(id) {
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
     <div class="modal" style="max-width:380px;text-align:center;">
-      <div style="width:48px;height:48px;border-radius:50%;background:rgba(192,57,43,0.08);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+      <div style="width:48px;height:48px;border-radius:50%;background:var(--danger-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c0392b" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
       </div>
       <div class="modal-title" style="margin-bottom:8px;">Delete post?</div>
-      <p style="color:#5B7682;font-size:14px;margin:0 0 24px;">This can't be undone.</p>
+      <p style="color:var(--text-muted);font-size:14px;margin:0 0 24px;">This can't be undone.</p>
       <div style="display:flex;gap:10px;">
         <button id="delCancelBtn" class="btn btn-secondary" style="flex:1;">Cancel</button>
-        <button id="delConfirmBtn" class="btn" style="flex:1;background:linear-gradient(135deg,#c0392b,#962d22);color:#fff;border:none;">Delete</button>
+        <button id="delConfirmBtn" class="btn" style="flex:1;background:var(--danger-grad);color:#fff;border:none;">Delete</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -167,11 +168,11 @@ async function toggleComments(id) {
   if (!el.classList.contains('hidden')) { el.classList.add('hidden'); return; }
   el.classList.remove('hidden');
   if (!loadedComments[id]) {
-    el.innerHTML = '<div style="font-size:13px;color:#93A8B1;">Loading…</div>';
+    el.innerHTML = '<div style="font-size:13px;color:var(--text-quiet);">Loading…</div>';
     try {
       const comments = await api.get(`/posts/${id}/comments`);
       loadedComments[id] = comments;
-    } catch { el.innerHTML = '<div style="font-size:13px;color:#93A8B1;">Failed to load</div>'; return; }
+    } catch { el.innerHTML = '<div style="font-size:13px;color:var(--text-quiet);">Failed to load</div>'; return; }
   }
   renderComments(id);
 }
@@ -182,10 +183,10 @@ function renderComments(postId) {
   el.innerHTML = comments.map(c => `
     <div class="flex gap-3 items-start" style="margin-bottom:10px;">
       ${fmt.avatar(c.username, c.avatar_color, 30, c.avatar || null)}
-      <div style="background:#F4F9FB;border-radius:14px;padding:9px 13px;flex:1;min-width:0;">
-        <span style="font-weight:600;font-size:13px;color:#15323D;">${escHtml(c.username)}</span>
-        <span style="font-size:12px;color:#93A8B1;margin-left:8px;">${fmt.timeAgo(c.created_at)}</span>
-        <p style="font-size:13.5px;color:#34505B;margin-top:3px;line-height:1.45;">${escHtml(c.content)}</p>
+      <div style="background:var(--fill);border-radius:14px;padding:9px 13px;flex:1;min-width:0;">
+        <span style="font-weight:600;font-size:13px;color:var(--text);">${escHtml(c.username)}</span>
+        <span style="font-size:12px;color:var(--text-quiet);margin-left:8px;">${fmt.timeAgo(c.created_at)}</span>
+        <p style="font-size:13.5px;color:var(--text-2);margin-top:3px;line-height:1.45;">${escHtml(c.content)}</p>
       </div>
     </div>
   `).join('') + `

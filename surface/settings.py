@@ -2,14 +2,50 @@ import json
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'surface-django-dev-key-2024')
-SURFACE_TOKEN_SECRET = os.environ.get('SECRET', 'surface-dev-key-2024')
 
-DEBUG = True
-ALLOWED_HOSTS = ["127.0.0.1", "localhost", "surface.pythonanywhere.com", "www.surfacedive.app"]
+def _env_bool(name, default=False):
+    return os.environ.get(name, str(default)).strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _env_list(name, default):
+    raw = os.environ.get(name)
+    return [x.strip() for x in raw.split(',') if x.strip()] if raw else default
+
+
+# Off unless explicitly turned on. Local dev: export DJANGO_DEBUG=true
+DEBUG = _env_bool('DJANGO_DEBUG')
+
+
+def _secret(name, dev_fallback):
+    value = os.environ.get(name, '')
+    if value:
+        return value
+    if DEBUG:
+        return dev_fallback
+    raise ImproperlyConfigured(f'{name} must be set when DJANGO_DEBUG is off.')
+
+
+SECRET_KEY = _secret('DJANGO_SECRET_KEY', 'insecure-dev-only-django-key')
+# Signs the app's bearer tokens (api/auth.py). Changing it logs everyone out.
+SURFACE_TOKEN_SECRET = _secret('SURFACE_TOKEN_SECRET', 'insecure-dev-only-token-key')
+
+ALLOWED_HOSTS = _env_list(
+    'DJANGO_ALLOWED_HOSTS',
+    ['127.0.0.1', 'localhost'] if DEBUG else ['surface.pythonanywhere.com', 'www.surfacedive.app'],
+)
+CSRF_TRUSTED_ORIGINS = [f'https://{h}' for h in ALLOWED_HOSTS if h not in ('127.0.0.1', 'localhost')]
 APPEND_SLASH = False
+
+if not DEBUG:
+    # Enable "Force HTTPS" on the PythonAnywhere Web tab; these keep cookies off plain HTTP.
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
 
 EMAIL_HOST = os.environ.get('EMAIL_HOST', '')
 if EMAIL_HOST:
@@ -33,10 +69,13 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    'django.middleware.csrf.CsrfViewMiddleware',  # protects /admin; API views are csrf_exempt
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
 TEMPLATES = [
@@ -57,10 +96,10 @@ TEMPLATES = [
 ROOT_URLCONF = 'surface.urls'
 WSGI_APPLICATION = 'surface.wsgi.application'
 
-# Database: MySQL when db_credentials.json is present (production),
-# sqlite otherwise (local development). db_credentials.json is git-ignored;
-# see db_credentials.json.example for the expected format.
-DB_CREDENTIALS_FILE = BASE_DIR / 'db_credentials.json'
+# Database: MySQL when the credentials file is present (production),
+# sqlite otherwise (local development only). See db_credentials.json.example.
+# Keep the real file outside the project folder and point DB_CREDENTIALS_FILE at it.
+DB_CREDENTIALS_FILE = Path(os.environ.get('DB_CREDENTIALS_FILE', BASE_DIR / 'db_credentials.json'))
 
 if DB_CREDENTIALS_FILE.exists():
     with open(DB_CREDENTIALS_FILE) as f:
@@ -72,9 +111,12 @@ if DB_CREDENTIALS_FILE.exists():
             'USER': _db_credentials['USER'],
             'PASSWORD': _db_credentials['PASSWORD'],
             'HOST': _db_credentials['HOST'],
+            'PORT': _db_credentials.get('PORT', ''),
             'OPTIONS': {'charset': 'utf8mb4'},
         }
     }
+elif not DEBUG:
+    raise ImproperlyConfigured(f'No database credentials at {DB_CREDENTIALS_FILE}; refusing to fall back to sqlite in production.')
 else:
     DATABASES = {
         'default': {
@@ -88,3 +130,12 @@ STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# With DEBUG off, Django drops request tracebacks unless ADMINS is set.
+# Send them to stderr, which PythonAnywhere writes to the web app's error log.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'loggers': {'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False}},
+}
