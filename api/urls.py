@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import nearby_views, views
 
 urlpatterns = [
     # Auth
@@ -36,4 +36,14 @@ urlpatterns = [
     path('inbox/unread', views.inbox_unread),
     path('inbox/read', views.inbox_mark_read),
     path('messages/<int:user_id>', views.conversation),
+    # Nearby discovery
+    path('nearby', nearby_views.nearby),
+    path('nearby/me', nearby_views.nearby_me),
+    path('spots', nearby_views.spots),
+    path('spots/<int:id>/home', nearby_views.spot_home),
+    path('buddy-posts', nearby_views.buddy_posts),
+    path('buddy-posts/<int:id>', nearby_views.buddy_post_detail),
+    path('buddy-posts/<int:id>/reply', nearby_views.buddy_post_reply),
+    path('blocks', nearby_views.blocks),
+    path('blocks/<int:user_id>', nearby_views.block_user),
 ]

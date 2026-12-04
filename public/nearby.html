@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dive Nearby — Surface</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    #map { height: 300px; border-radius: 16px; margin-top: 10px; z-index: 0; }
+    .chip { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; padding:4px 11px; border-radius:999px; background:var(--accent-soft); color:var(--accent); }
+    .chip button { border:none; background:none; color:var(--text-soft); cursor:pointer; font-size:13px; padding:0; }
+    .chip-quiet { background:var(--fill); color:var(--text-muted); }
+    .row { display:flex; gap:12px; padding:13px 0; border-bottom:1px solid var(--line); align-items:flex-start; }
+    .row:last-child { border-bottom:none; }
+    .filters { display:flex; flex-wrap:wrap; gap:8px; }
+    .filters .input { width:auto; flex:1 1 130px; padding:8px 12px; font-size:13.5px; }
+    .toggle-row { display:flex; gap:8px; flex-wrap:wrap; }
+    .toggle-row .disc-btn { flex:0 1 auto; padding:8px 16px; flex-direction:row; }
+    .mode-btn.active { background:var(--accent-grad); color:var(--on-accent); border-color:transparent; }
+    .safety { font-size:12.5px; color:var(--text-muted); background:var(--fill); border-radius:12px; padding:9px 12px; }
+    .empty { text-align:center; padding:30px 12px; }
+    .empty .big { font-family:var(--font-display); font-size:44px; color:var(--text-faint); line-height:1; margin-bottom:10px; }
+  </style>
+</head>
+<body>
+<div id="nav"></div>
+
+<div class="page stack">
+  <div class="flex items-center" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h1 style="font-family:var(--font-display);font-weight:400;font-size:34px;color:var(--text);line-height:1.1;">Dive nearby</h1>
+      <p class="text-muted" style="margin-top:5px;font-size:14.5px;">Find divers who share your spots, or post a dive and find a buddy for it.</p>
+    </div>
+    <button class="btn btn-secondary btn-sm" id="editAreaBtn">My dive area</button>
+  </div>
+
+  <!-- Setup: my dive area -->
+  <div id="setupCard" class="card card-p hidden">
+    <div style="font-size:15px;font-weight:600;color:var(--text);">My dive area</div>
+    <p class="text-muted" style="font-size:13px;margin-top:4px;">
+      Your area is rounded to about 11&nbsp;km and never shown on a map to others. They only see your area name and a rough distance, like "under 25 km".
+    </p>
+
+    <div class="form-group mt-3">
+      <label class="label">Area name</label>
+      <input class="input" id="areaName" maxlength="100" placeholder="e.g. Barcelona">
+    </div>
+
+    <div class="flex gap-2" style="flex-wrap:wrap;">
+      <button class="btn btn-secondary btn-sm mode-btn active" data-mode="area">Set my area</button>
+      <button class="btn btn-secondary btn-sm mode-btn" data-mode="spot">Add a new spot</button>
+      <button class="btn btn-ghost btn-sm" id="locateBtn">Use my approximate location</button>
+    </div>
+    <div id="mapHint" class="text-muted" style="font-size:12.5px;margin-top:8px;">Click the map to set your area. Click a spot marker to add it as a home spot.</div>
+    <div id="map"></div>
+
+    <div class="form-group mt-3">
+      <label class="label">Home spots <span class="text-muted" id="spotCount" style="font-weight:400;"></span></label>
+      <div id="homeSpots" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      <div style="position:relative;margin-top:8px;">
+        <input class="input" id="spotSearch" placeholder="Search spots and pools by name…">
+        <div id="spotResults" class="card hidden" style="position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:10;padding:6px;max-height:240px;overflow:auto;"></div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="label">Disciplines</label>
+      <div class="toggle-row" id="discToggles">
+        <button class="disc-btn" data-d="static">Static</button>
+        <button class="disc-btn" data-d="dynamic">Dynamic</button>
+        <button class="disc-btn" data-d="depth">Depth</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="label">Comfortable depth <span class="text-muted" style="font-weight:400;">(metres, optional)</span></label>
+      <input class="input" type="number" id="comfortDepth" min="0" max="300" placeholder="e.g. 25" style="max-width:160px;">
+    </div>
+
+    <label class="flex items-center gap-2" style="font-size:14px;color:var(--text-2);cursor:pointer;">
+      <input type="checkbox" id="discoverable"> Show me in "Divers near you"
+    </label>
+
+    <div id="blockedWrap" class="form-group mt-3 hidden">
+      <label class="label">Blocked divers</label>
+      <div id="blockedList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+
+    <div id="setupErr" class="mt-2"></div>
+    <div class="flex gap-2 mt-3">
+      <button class="btn btn-primary" id="saveArea">Save</button>
+      <button class="btn btn-secondary" id="closeSetup">Close</button>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" data-tab="divers">Divers near you</button>
+    <button class="tab" data-tab="posts">Looking for a buddy</button>
+  </div>
+
+  <!-- Divers near you -->
+  <div id="panelDivers" class="card card-p">
+    <div class="filters">
+      <select class="input" id="fRadius">
+        <option value="25">Within 25 km</option>
+        <option value="50">Within 50 km</option>
+        <option value="100" selected>Within 100 km</option>
+        <option value="250">Within 250 km</option>
+      </select>
+      <select class="input" id="fDisc">
+        <option value="">Any discipline</option>
+        <option value="static">Static</option>
+        <option value="dynamic">Dynamic</option>
+        <option value="depth">Depth</option>
+      </select>
+      <input class="input" type="number" id="fDepth" min="0" max="300" placeholder="Min. depth (m)">
+      <select class="input" id="fCert"><option value="">Any certification</option></select>
+    </div>
+    <div id="diverList" class="mt-3"><div class="skeleton" style="height:60px;border-radius:14px;"></div></div>
+  </div>
+
+  <!-- Buddy posts -->
+  <div id="panelPosts" class="card card-p" style="display:none;">
+    <div class="flex items-center" style="justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <span class="text-muted" style="font-size:13.5px;">Upcoming dives at your spots and nearby.</span>
+      <button class="btn btn-primary btn-sm" id="newPostBtn">Post a dive</button>
+    </div>
+    <div class="safety mt-2" id="safetyTip"></div>
+    <div id="postList" class="mt-3"></div>
+  </div>
+</div>
+
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="/app.js"></script>
+<script>
+const me = Auth.require();
+renderNav('nearby');
+
+function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+const CERTS = ['AIDA 2','AIDA 3','AIDA 4','AIDA Instructor','SSI Level 1','SSI Level 2','SSI Level 3','SSI Instructor',
+  'PADI Freediver','PADI Advanced Freediver','PADI Master Freediver','PADI Instructor',
+  'Molchanovs Wave 1','Molchanovs Wave 2','Molchanovs Wave 3'];
+document.getElementById('fCert').innerHTML += CERTS.map(c => `<option>${esc(c)}</option>`).join('');
+
+let mine = null;           // my dive area settings
+let nearbySpots = [];      // spots shown on the map
+let map = null, areaCircle = null, spotLayer = null, newSpotMarker = null;
+let mode = 'area';
+let pendingArea = null;    // {lat,lng} picked but not saved
+let selectedDisc = new Set();
+
+// ─── Setup card ──────────────────────────────────────────────────────────────
+
+function showSetup(show) {
+  document.getElementById('setupCard').classList.toggle('hidden', !show);
+  if (show) { initMap(); setTimeout(() => map.invalidateSize(), 50); }
+}
+document.getElementById('editAreaBtn').onclick = () => showSetup(document.getElementById('setupCard').classList.contains('hidden'));
+document.getElementById('closeSetup').onclick = () => showSetup(false);
+
+function fillSetup() {
+  document.getElementById('areaName').value = mine.home_area || '';
+  document.getElementById('comfortDepth').value = mine.comfort_depth ?? '';
+  document.getElementById('discoverable').checked = mine.discoverable;
+  selectedDisc = new Set(mine.disciplines);
+  document.querySelectorAll('#discToggles .disc-btn').forEach(b => b.classList.toggle('selected', selectedDisc.has(b.dataset.d)));
+  renderHomeSpots();
+}
+
+document.querySelectorAll('#discToggles .disc-btn').forEach(b => b.onclick = () => {
+  selectedDisc.has(b.dataset.d) ? selectedDisc.delete(b.dataset.d) : selectedDisc.add(b.dataset.d);
+  b.classList.toggle('selected');
+});
+
+function renderHomeSpots() {
+  document.getElementById('spotCount').textContent = `(${mine.spots.length}/${mine.max_spots})`;
+  document.getElementById('homeSpots').innerHTML = mine.spots.length
+    ? mine.spots.map(s => `<span class="chip">${esc(s.name)} <button title="Remove" onclick="removeHomeSpot(${s.id})">✕</button></span>`).join('')
+    : '<span class="text-muted" style="font-size:13px;">No home spots yet. Add the spots and pools you dive at.</span>';
+}
+
+async function addHomeSpot(id) {
+  try { await api.post(`/spots/${id}/home`); await reloadMine(); refreshMapSpots(); }
+  catch (e) { alert(e.error || 'Could not add spot'); }
+}
+async function removeHomeSpot(id) {
+  try { await api.del(`/spots/${id}/home`); await reloadMine(); refreshMapSpots(); } catch {}
+}
+async function loadBlocked() {
+  const list = await api.get('/blocks').catch(() => []);
+  document.getElementById('blockedWrap').classList.toggle('hidden', !list.length);
+  document.getElementById('blockedList').innerHTML = list.map(u =>
+    `<span class="chip chip-quiet">${esc(u.username)} <button title="Unblock" onclick="unblock(${u.id})">Unblock</button></span>`).join('');
+}
+async function unblock(id) { await api.del(`/blocks/${id}`).catch(() => {}); loadBlocked(); loadDivers(); loadPosts(); }
+
+async function reloadMine() { mine = await api.get('/nearby/me'); renderHomeSpots(); }
+
+let spotTimer;
+document.getElementById('spotSearch').addEventListener('input', e => {
+  clearTimeout(spotTimer);
+  const q = e.target.value.trim(), el = document.getElementById('spotResults');
+  if (!q) { el.classList.add('hidden'); return; }
+  spotTimer = setTimeout(async () => {
+    const res = await api.get(`/spots?q=${encodeURIComponent(q)}`).catch(() => []);
+    el.innerHTML = res.length ? res.map(s => `
+      <div class="flex items-center gap-2" style="padding:7px 8px;">
+        <div class="flex-1 truncate"><strong style="font-size:13.5px;color:var(--text);">${esc(s.name)}</strong>
+          <span class="text-muted" style="font-size:12px;"> · ${esc(s.kind)}${s.country ? ' · ' + esc(s.country) : ''} · ${s.diver_count} divers</span></div>
+        ${s.is_home ? '<span class="text-muted" style="font-size:12px;">Added</span>'
+                    : `<button class="btn btn-primary btn-sm" onclick="addHomeSpot(${s.id});document.getElementById('spotResults').classList.add('hidden')">Add</button>`}
+      </div>`).join('')
+      : `<div class="text-muted" style="font-size:13px;padding:8px;">No spot called "${esc(q)}". Use "Add a new spot" and click the map.</div>`;
+    el.classList.remove('hidden');
+  }, 250);
+});
+
+// Map (Leaflet + OpenStreetMap tiles)
+function initMap() {
+  if (map) return;
+  const start = mine.home_lat != null ? [mine.home_lat, mine.home_lng] : [30, 0];
+  map = L.map('map').setView(start, mine.home_lat != null ? 9 : 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 17, attribution: '&copy; OpenStreetMap contributors',
+  }).addTo(map);
+  spotLayer = L.layerGroup().addTo(map);
+  if (mine.home_lat != null) drawArea(mine.home_lat, mine.home_lng);
+  map.on('click', e => mode === 'area' ? pickArea(e.latlng.lat, e.latlng.lng) : pickNewSpot(e.latlng));
+  let moveTimer; map.on('moveend', () => { clearTimeout(moveTimer); moveTimer = setTimeout(refreshMapSpots, 300); });
+  refreshMapSpots();
+}
+
+function drawArea(lat, lng) {
+  if (areaCircle) areaCircle.remove();
+  areaCircle = L.circle([lat, lng], { radius: 8000, color: 'var(--accent)', weight: 1.5, fillOpacity: 0.12 }).addTo(map);
+}
+function pickArea(lat, lng) {
+  // Round in the browser too, so the precise point never leaves the device.
+  pendingArea = { lat: Math.round(lat * 10) / 10, lng: Math.round(lng * 10) / 10 };
+  drawArea(pendingArea.lat, pendingArea.lng);
+}
+
+async function refreshMapSpots() {
+  if (!map) return;
+  const c = map.getCenter();
+  const radius = Math.min(250, Math.max(10, Math.round(map.getCenter().distanceTo(map.getBounds().getNorthEast()) / 1000)));
+  nearbySpots = await api.get(`/spots?lat=${c.lat.toFixed(3)}&lng=${c.lng.toFixed(3)}&radius=${radius}`).catch(() => []);
+  const all = [...nearbySpots, ...mine.spots.filter(s => !nearbySpots.some(n => n.id === s.id))];
+  spotLayer.clearLayers();
+  all.forEach(s => {
+    const isHome = mine.spots.some(h => h.id === s.id);
+    const m = L.circleMarker([s.lat, s.lng], { radius: 7, color: isHome ? 'var(--accent-strong)' : 'var(--c-dynamic)', fillOpacity: 0.85, weight: 2 });
+    m.bindPopup(`<strong>${esc(s.name)}</strong><br><span style="color:var(--text-soft)">${esc(s.kind)}${s.diver_count != null ? ' · ' + s.diver_count + ' divers' : ''}</span><br>
+      ${isHome ? `<button class="btn btn-secondary btn-sm" style="margin-top:6px" onclick="removeHomeSpot(${s.id})">Remove home spot</button>`
+               : `<button class="btn btn-primary btn-sm" style="margin-top:6px" onclick="addHomeSpot(${s.id})">Add as home spot</button>`}`);
+    m.addTo(spotLayer);
+  });
+}
+
+document.querySelectorAll('.mode-btn').forEach(b => b.onclick = () => {
+  mode = b.dataset.mode;
+  document.querySelectorAll('.mode-btn').forEach(x => x.classList.toggle('active', x === b));
+  document.getElementById('mapHint').textContent = mode === 'area'
+    ? 'Click the map to set your area. Click a spot marker to add it as a home spot.'
+    : 'Zoom in and click exactly where the spot or pool is.';
+});
+
+function pickNewSpot(latlng) {
+  if (newSpotMarker) newSpotMarker.remove();
+  newSpotMarker = L.marker(latlng).addTo(map);
+  newSpotMarker.bindPopup(`
+    <div style="min-width:200px">
+      <input class="input" id="nsName" placeholder="Spot name" style="margin-bottom:6px;padding:7px 10px;font-size:13px;">
+      <select class="input" id="nsKind" style="margin-bottom:6px;padding:7px 10px;font-size:13px;">
+        <option value="sea">Sea</option><option value="pool">Pool</option><option value="lake">Lake</option><option value="quarry">Quarry</option>
+      </select>
+      <input class="input" id="nsCountry" placeholder="Country (optional)" style="margin-bottom:6px;padding:7px 10px;font-size:13px;">
+      <button class="btn btn-primary btn-sm w-full" onclick="createSpot(${latlng.lat}, ${latlng.lng})">Create and add</button>
+    </div>`).openPopup();
+}
+
+async function createSpot(lat, lng) {
+  const name = document.getElementById('nsName').value.trim();
+  try {
+    const s = await api.post('/spots', { name, lat, lng, kind: document.getElementById('nsKind').value, country: document.getElementById('nsCountry').value });
+    if (newSpotMarker) { newSpotMarker.remove(); newSpotMarker = null; }
+    await addHomeSpot(s.id);
+  } catch (e) { alert(e.error || 'Could not create spot'); }
+}
+
+document.getElementById('locateBtn').onclick = () => {
+  if (!navigator.geolocation) return alert('Your browser cannot share a location. Click the map instead.');
+  navigator.geolocation.getCurrentPosition(
+    p => { initMap(); pickArea(p.coords.latitude, p.coords.longitude); map.setView([pendingArea.lat, pendingArea.lng], 9); },
+    () => alert('Could not get your location. Click the map instead.'),
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 3600000 },
+  );
+};
+
+document.getElementById('saveArea').onclick = async () => {
+  const errEl = document.getElementById('setupErr');
+  errEl.innerHTML = '';
+  const payload = {
+    home_area: document.getElementById('areaName').value.trim(),
+    disciplines: [...selectedDisc],
+    comfort_depth: document.getElementById('comfortDepth').value || null,
+    discoverable: document.getElementById('discoverable').checked,
+  };
+  if (pendingArea) { payload.home_lat = pendingArea.lat; payload.home_lng = pendingArea.lng; }
+  try {
+    mine = await api.put('/nearby/me', payload);
+    pendingArea = null;
+    fillSetup();
+    showSetup(false);
+    loadDivers(); loadPosts();
+  } catch (e) { errEl.innerHTML = `<div class="alert-error">${esc(e.error || 'Could not save')}</div>`; }
+};
+
+// ─── Tabs ────────────────────────────────────────────────────────────────────
+
+function switchTab(tab) {
+  document.querySelectorAll('.tabs .tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.getElementById('panelDivers').style.display = tab === 'divers' ? '' : 'none';
+  document.getElementById('panelPosts').style.display = tab === 'posts' ? '' : 'none';
+}
+document.querySelectorAll('.tabs .tab').forEach(t => t.onclick = () => switchTab(t.dataset.tab));
+
+function setupPrompt(what) {
+  return `<div class="empty"><div class="big">∿</div>
+    <div style="font-size:14.5px;font-weight:600;color:var(--text-soft);">Set your dive area to see ${what}</div>
+    <div style="font-size:13px;color:var(--text-quiet);margin:4px 0 12px;">Pick a rough area and the spots you dive at.</div>
+    <button class="btn btn-primary btn-sm" onclick="showSetup(true)">Set my dive area</button></div>`;
+}
+
+// ─── Divers near you ─────────────────────────────────────────────────────────
+
+function buddyAction(d) {
+  if (d.buddy_status === 'buddies') return `<span class="btn btn-secondary btn-sm" style="cursor:default;">Buddy ✓</span>`;
+  if (d.buddy_status === 'pending_sent') return `<span class="btn btn-secondary btn-sm" style="cursor:default;opacity:.7;">Sent</span>`;
+  if (d.buddy_status === 'pending_received') return `<a class="btn btn-primary btn-sm" href="/buddies.html">Respond</a>`;
+  return `<button class="btn btn-primary btn-sm" onclick="connect(${d.id}, this)">Connect</button>`;
+}
+
+async function connect(id, btn) {
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try { await api.post(`/buddies/request/${id}`); btn.textContent = 'Sent'; btn.className = 'btn btn-secondary btn-sm'; }
+  catch (e) { btn.disabled = false; btn.textContent = 'Connect'; alert(e.error || 'Failed to send request'); }
+}
+
+async function loadDivers() {
+  const el = document.getElementById('diverList');
+  const p = new URLSearchParams({ radius: document.getElementById('fRadius').value });
+  const disc = document.getElementById('fDisc').value, depth = document.getElementById('fDepth').value, cert = document.getElementById('fCert').value;
+  if (disc) p.set('discipline', disc);
+  if (depth) p.set('min_depth', depth);
+  if (cert) p.set('cert', cert);
+  try {
+    const r = await api.get(`/nearby?${p}`);
+    if (r.needs_setup) { el.innerHTML = setupPrompt('divers near you'); return; }
+    if (!r.divers.length) {
+      el.innerHTML = `<div class="empty"><div class="big">∿</div>
+        <div style="font-size:14.5px;font-weight:600;color:var(--text-soft);">No divers found yet</div>
+        <div style="font-size:13px;color:var(--text-quiet);margin-top:4px;">Try a wider radius, add more home spots, or post a dive so people can find you.</div></div>`;
+      return;
+    }
+    el.innerHTML = r.divers.map(d => `
+      <div class="row">
+        <a href="/profile.html?id=${d.id}" style="flex-shrink:0;text-decoration:none;">${fmt.avatar(d.username, d.avatar_color, 44, d.avatar || null)}</a>
+        <div class="flex-1" style="min-width:0;">
+          <a href="/profile.html?id=${d.id}" style="font-weight:600;font-size:15px;color:var(--text);text-decoration:none;">${esc(d.username)}</a>
+          <div style="font-size:12.5px;color:var(--text-quiet);margin-top:1px;">${[esc(d.home_area), esc(d.distance_band)].filter(Boolean).join(' · ')}</div>
+          ${d.shared_spots.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${d.shared_spots.map(s => `<span class="chip">Also dives ${esc(s)}</span>`).join('')}</div>` : ''}
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center;">
+            ${d.disciplines.map(x => fmt.badge(x)).join('')}
+            ${d.comfort_depth != null ? `<span class="chip chip-quiet">Comfortable to ${d.comfort_depth} m</span>` : ''}
+            ${d.certifications.slice(0, 2).map(c => `<span class="chip chip-quiet">${esc(c)}</span>`).join('')}
+          </div>
+        </div>
+        <div style="flex-shrink:0;">${buddyAction(d)}</div>
+      </div>`).join('');
+  } catch { el.innerHTML = '<div class="text-muted text-sm">Failed to load</div>'; }
+}
+['fRadius', 'fDisc', 'fCert'].forEach(id => document.getElementById(id).onchange = loadDivers);
+let depthTimer; document.getElementById('fDepth').oninput = () => { clearTimeout(depthTimer); depthTimer = setTimeout(loadDivers, 350); };
+
+// ─── Looking for a buddy ─────────────────────────────────────────────────────
+
+let posts = [];
+async function loadPosts() {
+  const el = document.getElementById('postList');
+  try {
+    const r = await api.get(`/buddy-posts?radius=${document.getElementById('fRadius').value}`);
+    document.getElementById('safetyTip').textContent = '🛟 ' + r.safety_tip;
+    posts = r.posts;
+    if (r.needs_setup && !posts.length) { el.innerHTML = setupPrompt('dives near you'); return; }
+    if (!posts.length) {
+      el.innerHTML = `<div class="empty"><div class="big">∿</div>
+        <div style="font-size:14.5px;font-weight:600;color:var(--text-soft);">No upcoming dives posted nearby</div>
+        <div style="font-size:13px;color:var(--text-quiet);margin-top:4px;">Be the first: post where and when you want to dive.</div></div>`;
+      return;
+    }
+    el.innerHTML = posts.map(p => `
+      <div class="row">
+        <a href="/profile.html?id=${p.author.id}" style="flex-shrink:0;text-decoration:none;">${fmt.avatar(p.author.username, p.author.avatar_color, 40, p.author.avatar || null)}</a>
+        <div class="flex-1" style="min-width:0;">
+          <div style="font-size:14.5px;color:var(--text);"><strong>${esc(p.spot.name)}</strong> · ${fmt.date(p.dive_date + 'T12:00:00')}</div>
+          <div style="font-size:12.5px;color:var(--text-quiet);margin-top:1px;">
+            ${p.is_mine ? 'Your post' : `by <a href="/profile.html?id=${p.author.id}" style="color:var(--text-muted);">${esc(p.author.username)}</a>`}
+            ${p.at_home_spot ? ' · one of your spots' : p.distance_band ? ' · ' + esc(p.distance_band) : ''}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center;">
+            ${fmt.badge(p.discipline)}
+            ${p.target_depth != null ? `<span class="chip chip-quiet">Target ${p.target_depth} m</span>` : ''}
+            ${p.reply_count ? `<span class="chip chip-quiet">${p.reply_count} interested</span>` : ''}
+          </div>
+          ${p.note ? `<div style="font-size:13.5px;color:var(--text-2);margin-top:6px;">${esc(p.note)}</div>` : ''}
+          ${p.is_mine && p.replies.length ? `<div style="margin-top:8px;font-size:13px;color:var(--text-muted);">Interested: ${p.replies.map(u => `<a href="/profile.html?id=${u.id}" style="color:var(--accent);font-weight:600;">${esc(u.username)}</a> (<a href="/inbox.html?to=${u.id}" style="color:var(--text-soft);">message</a>)`).join(', ')}</div>` : ''}
+        </div>
+        <div style="flex-shrink:0;">
+          ${p.is_mine ? `<button class="btn btn-secondary btn-sm" onclick="closePost(${p.id})">Close</button>`
+            : p.replied ? `<span class="btn btn-secondary btn-sm" style="cursor:default;">You're in ✓</span>`
+            : `<button class="btn btn-primary btn-sm" onclick="replyPost(${p.id}, this)">I'm in</button>`}
+        </div>
+      </div>`).join('');
+  } catch { el.innerHTML = '<div class="text-muted text-sm">Failed to load</div>'; }
+}
+
+async function replyPost(id, btn) {
+  btn.disabled = true;
+  try {
+    const r = await api.post(`/buddy-posts/${id}/reply`);
+    btn.outerHTML = `<span class="btn btn-secondary btn-sm" style="cursor:default;">You're in ✓</span>`;
+    if (r.buddy_request_sent) loadDivers();
+  } catch (e) { btn.disabled = false; alert(e.error || 'Could not reply'); }
+}
+async function closePost(id) {
+  if (!confirm('Close this post? It will disappear from the list.')) return;
+  try { await api.del(`/buddy-posts/${id}`); loadPosts(); } catch {}
+}
+
+document.getElementById('newPostBtn').onclick = async () => {
+  const near = await api.get('/spots?radius=100').catch(() => []);
+  const options = [...mine.spots, ...near.filter(s => !mine.spots.some(h => h.id === s.id))];
+  if (!options.length) { showSetup(true); alert('Add a home spot or set your area first, so you can pick where you want to dive.'); return; }
+  const today = new Date(); const iso = d => d.toISOString().slice(0, 10);
+  const max = new Date(today.getTime() + 60 * 864e5);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header"><span class="modal-title">Looking for a buddy</span><button class="modal-close" id="pClose">✕</button></div>
+      <div class="form-group"><label class="label">Spot *</label>
+        <select class="input" id="pSpot">${options.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="label">Date *</label>
+        <input class="input" type="date" id="pDate" min="${iso(today)}" max="${iso(max)}" value="${iso(today)}"></div>
+      <div class="form-group"><label class="label">Discipline *</label>
+        <select class="input" id="pDisc"><option value="depth">Depth</option><option value="dynamic">Dynamic</option><option value="static">Static</option></select></div>
+      <div class="form-group"><label class="label">Target depth <span class="text-muted" style="font-weight:400;">(m, optional)</span></label>
+        <input class="input" type="number" id="pDepth" min="0" max="300" placeholder="e.g. 25"></div>
+      <div class="form-group"><label class="label">Note</label>
+        <textarea class="input" id="pNote" rows="3" maxlength="500" placeholder="Time, plan, gear you can bring (buoy, line, lanyard)…"></textarea></div>
+      <div class="safety">${esc(document.getElementById('safetyTip').textContent.replace('🛟 ', ''))}</div>
+      <div id="pErr" class="mt-2"></div>
+      <div class="flex gap-2 mt-3">
+        <button class="btn btn-secondary flex-1" id="pCancel">Cancel</button>
+        <button class="btn btn-primary flex-1" id="pSubmit">Post</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelector('#pClose').onclick = close;
+  overlay.querySelector('#pCancel').onclick = close;
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  overlay.querySelector('#pSubmit').onclick = async () => {
+    try {
+      await api.post('/buddy-posts', {
+        spot_id: +overlay.querySelector('#pSpot').value,
+        dive_date: overlay.querySelector('#pDate').value,
+        discipline: overlay.querySelector('#pDisc').value,
+        target_depth: overlay.querySelector('#pDepth').value || null,
+        note: overlay.querySelector('#pNote').value,
+      });
+      close(); loadPosts();
+    } catch (e) { overlay.querySelector('#pErr').innerHTML = `<div class="alert-error">${esc(e.error || 'Could not post')}</div>`; }
+  };
+};
+
+// ─── Start ───────────────────────────────────────────────────────────────────
+
+(async () => {
+  mine = await api.get('/nearby/me');
+  fillSetup();
+  loadBlocked();
+  if (mine.home_lat == null && !mine.spots.length) showSetup(true);
+  if (new URLSearchParams(location.search).get('tab') === 'posts') switchTab('posts');
+  loadDivers();
+  loadPosts();
+})();
+</script>
+</body>
+</html>

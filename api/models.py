@@ -14,6 +14,14 @@ class User(models.Model):
     diving_since = models.IntegerField(null=True, blank=True)
     dive_school = models.TextField(default='', blank=True)
     notify_by_email = models.BooleanField(default=True)
+    # Nearby discovery. home_lat/home_lng are stored rounded (see api/nearby.py)
+    # and never returned by the API; others only ever see a distance band.
+    home_area = models.CharField(max_length=100, default='', blank=True)
+    home_lat = models.FloatField(null=True, blank=True)
+    home_lng = models.FloatField(null=True, blank=True)
+    disciplines = models.TextField(default='[]', blank=True)
+    comfort_depth = models.IntegerField(null=True, blank=True)
+    discoverable = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -118,14 +126,82 @@ class Notification(models.Model):
         ('buddy_accepted', 'Buddy Accepted'),
         ('like', 'Like'),
         ('comment', 'Comment'),
+        ('buddy_post_reply', 'Buddy Post Reply'),
     ]
     recipient = models.ForeignKey(User, on_delete=models.CASCADE, related_name='notifications', db_column='recipient_id')
     actor = models.ForeignKey(User, on_delete=models.CASCADE, related_name='triggered_notifications', db_column='actor_id')
     type = models.CharField(max_length=20, choices=TYPE_CHOICES)
     post = models.ForeignKey(Post, on_delete=models.CASCADE, null=True, blank=True, db_column='post_id')
     buddy_request = models.ForeignKey(BuddyRequest, on_delete=models.SET_NULL, null=True, blank=True, db_column='buddy_request_id')
+    buddy_post = models.ForeignKey('BuddyPost', on_delete=models.CASCADE, null=True, blank=True, db_column='buddy_post_id')
     read = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         db_table = 'notifications'
+
+
+# ── Nearby discovery ─────────────────────────────────────────────────────────
+
+class DiveSpot(models.Model):
+    KINDS = [('sea', 'Sea'), ('pool', 'Pool'), ('lake', 'Lake'), ('quarry', 'Quarry')]
+    name = models.CharField(max_length=120)
+    kind = models.CharField(max_length=10, choices=KINDS, default='sea')
+    lat = models.FloatField()
+    lng = models.FloatField()
+    country = models.CharField(max_length=80, default='', blank=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, db_column='created_by_id')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+    class Meta:
+        db_table = 'dive_spots'
+        indexes = [models.Index(fields=['lat', 'lng'])]
+
+
+class UserSpot(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='home_spots', db_column='user_id')
+    spot = models.ForeignKey(DiveSpot, on_delete=models.CASCADE, related_name='divers', db_column='spot_id')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'user_spots'
+        unique_together = [('user', 'spot')]
+
+
+class BuddyPost(models.Model):
+    DISCIPLINES = [('static', 'Static'), ('dynamic', 'Dynamic'), ('depth', 'Depth')]
+    author = models.ForeignKey(User, on_delete=models.CASCADE, related_name='buddy_posts', db_column='author_id')
+    spot = models.ForeignKey(DiveSpot, on_delete=models.CASCADE, related_name='buddy_posts', db_column='spot_id')
+    dive_date = models.DateField()
+    discipline = models.CharField(max_length=20, choices=DISCIPLINES)
+    target_depth = models.IntegerField(null=True, blank=True)
+    note = models.TextField(default='', blank=True)
+    closed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'buddy_posts'
+        indexes = [models.Index(fields=['dive_date', 'closed'])]
+
+
+class BuddyPostReply(models.Model):
+    post = models.ForeignKey(BuddyPost, on_delete=models.CASCADE, related_name='replies', db_column='post_id')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, db_column='user_id')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'buddy_post_replies'
+        unique_together = [('post', 'user')]
+
+
+class Block(models.Model):
+    blocker = models.ForeignKey(User, on_delete=models.CASCADE, related_name='blocks_made', db_column='blocker_id')
+    blocked = models.ForeignKey(User, on_delete=models.CASCADE, related_name='blocks_received', db_column='blocked_id')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'blocks'
+        unique_together = [('blocker', 'blocked')]

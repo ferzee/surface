@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Profile — Surface</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -40,7 +41,7 @@ async function load() {
     ]);
     render();
   } catch(e) {
-    document.getElementById('profilePage').innerHTML = '<div style="text-align:center;padding:60px;color:#93A8B1;font-size:15px;">User not found</div>';
+    document.getElementById('profilePage').innerHTML = '<div style="text-align:center;padding:60px;color:var(--text-quiet);font-size:15px;">User not found</div>';
   }
 }
 
@@ -57,8 +58,8 @@ function render() {
   const avatarGrad = avatarGradient(profile.avatar_color);
   const initials = (profile.username || '?').slice(0, 2).toUpperCase();
   const profileAvatarHtml = profile.avatar
-    ? `<div style="width:76px;height:76px;border-radius:22px;overflow:hidden;border:4px solid #fff;box-shadow:0 4px 14px rgba(14,42,51,0.14);"><img src="${escHtml(profile.avatar)}" style="width:100%;height:100%;object-fit:cover;"></div>`
-    : `<div style="width:76px;height:76px;border-radius:22px;background:${avatarGrad};border:4px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:26px;box-shadow:0 4px 14px rgba(14,42,51,0.14);">${initials}</div>`;
+    ? `<div style="width:76px;height:76px;border-radius:22px;overflow:hidden;border:4px solid var(--surface);box-shadow:0 4px 14px rgba(14,42,51,0.14);"><img src="${escHtml(profile.avatar)}" style="width:100%;height:100%;object-fit:cover;"></div>`
+    : `<div style="width:76px;height:76px;border-radius:22px;background:${avatarGrad};border:4px solid var(--surface);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:26px;box-shadow:0 4px 14px rgba(14,42,51,0.14);">${initials}</div>`;
 
   const page = document.getElementById('profilePage');
   page.innerHTML = `
@@ -71,30 +72,37 @@ function render() {
         ${profileAvatarHtml}
         <div class="flex items-start" style="justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:10px;">
           <div>
-            <h1 style="font-family:'Instrument Serif',Georgia,serif;font-weight:400;font-size:28px;color:#15323D;line-height:1.1;">${escHtml(profile.username)}</h1>
-            ${profile.location ? `<div style="display:flex;align-items:center;gap:5px;margin-top:5px;font-size:13.5px;color:#7C95A0;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" stroke="#7C95A0" stroke-width="1.7"/></svg>${escHtml(profile.location)}</div>` : ''}
-            ${(profile.diving_since || profile.dive_school) ? `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:5px;font-size:13.5px;color:#7C95A0;">
-              ${profile.diving_since ? `<span>Diving since <strong style="color:#15323D;">${profile.diving_since}</strong></span>` : ''}
+            <h1 style="font-family:var(--font-display);font-weight:400;font-size:28px;color:var(--text);line-height:1.1;">${escHtml(profile.username)}</h1>
+            ${profile.location ? `<div style="display:flex;align-items:center;gap:5px;margin-top:5px;font-size:13.5px;color:var(--text-soft);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" stroke="currentColor" style="color:var(--text-soft)" stroke-width="1.7"/></svg>${escHtml(profile.location)}</div>` : ''}
+            ${(profile.diving_since || profile.dive_school) ? `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:5px;font-size:13.5px;color:var(--text-soft);">
+              ${profile.diving_since ? `<span>Diving since <strong style="color:var(--text);">${profile.diving_since}</strong></span>` : ''}
               ${profile.dive_school ? `<span>${escHtml(profile.dive_school)}</span>` : ''}
             </div>` : ''}
-            <div style="font-size:13.5px;color:#7C95A0;margin-top:6px;"><strong style="color:#15323D;">${profile.buddyCount}</strong> buddies · <strong style="color:#15323D;">${profile.diveCount}</strong> dives</div>
+            <div style="font-size:13.5px;color:var(--text-soft);margin-top:6px;"><strong style="color:var(--text);">${profile.buddyCount}</strong> buddies · <strong style="color:var(--text);">${profile.diveCount}</strong> dives</div>
           </div>
           ${isOwn
             ? `<button class="btn btn-secondary btn-sm" id="editBtn">Edit profile</button>`
             : `<div class="flex gap-2">
                 <button class="btn ${buddyBtnClass} btn-sm" id="buddyBtn" ${buddyDisabled ? 'disabled' : ''}>${buddyBtnLabel}</button>
                 <button class="btn btn-secondary btn-sm" onclick="location.href='/inbox.html?to=${profileId}'">Message</button>
+                <button class="btn btn-ghost btn-sm" id="blockBtn" onclick="toggleBlock()" title="Blocked divers can't find, message or buddy you">${profile.blocked_by_me ? 'Unblock' : 'Block'}</button>
                </div>`
           }
         </div>
-        ${profile.bio ? `<p style="margin-top:12px;font-size:14.5px;color:#34505B;line-height:1.55;">${escHtml(profile.bio)}</p>` : ''}
-        ${profile.certifications && profile.certifications.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;">${profile.certifications.map(c => `<span style="font-size:12px;font-weight:600;padding:3px 11px;border-radius:999px;background:rgba(46,125,151,0.1);color:#2E7D97;">${escHtml(c)}</span>`).join('')}</div>` : ''}
+        ${profile.bio ? `<p style="margin-top:12px;font-size:14.5px;color:var(--text-2);line-height:1.55;">${escHtml(profile.bio)}</p>` : ''}
+        ${(profile.home_area || (profile.disciplines || []).length || profile.comfort_depth != null) ? `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;font-size:13px;color:var(--text-muted);">
+          ${profile.home_area ? `<span>Dives around <strong style="color:var(--text);">${escHtml(profile.home_area)}</strong></span>` : ''}
+          ${(profile.disciplines || []).map(d => fmt.badge(d)).join('')}
+          ${profile.comfort_depth != null ? `<span>· comfortable to ${profile.comfort_depth} m</span>` : ''}
+          ${isOwn ? `<a href="/nearby.html" style="color:var(--accent);font-weight:600;text-decoration:none;margin-left:4px;">Edit dive area</a>` : ''}
+        </div>` : ''}
+        ${profile.certifications && profile.certifications.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;">${profile.certifications.map(c => `<span style="font-size:12px;font-weight:600;padding:3px 11px;border-radius:999px;background:var(--accent-soft);color:var(--accent);">${escHtml(c)}</span>`).join('')}</div>` : ''}
       </div>
     </div>
 
     <!-- Personal Records -->
     <div style="margin-bottom:18px;">
-      <div style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#93A8B1;margin-bottom:12px;">Personal Records</div>
+      <div style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-quiet);margin-bottom:12px;">Personal Records</div>
       <div class="grid-3">
         ${recordCard('depth',   profile.records.depth)}
         ${recordCard('dynamic', profile.records.dynamic)}
@@ -158,55 +166,55 @@ function renderTabContent() {
   if (activeTab === 'dives') {
     const filtered = diveFilter === 'all' ? dives : dives.filter(d => d.discipline === diveFilter);
     el.innerHTML = `
-      <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #F0F5F7;">
+      <div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--line);">
         <div class="flex gap-1">
           ${['all','depth','dynamic','static'].map(f => `
-            <button style="padding:5px 13px;border-radius:999px;font-size:12.5px;font-weight:600;border:none;cursor:pointer;font-family:inherit;transition:all .15s;background:${diveFilter===f?'#2E7D97':'#F4F9FB'};color:${diveFilter===f?'#fff':'#7C95A0'};" onclick="setDiveFilter('${f}')">${f==='all'?'All':fmt.disciplineLabel(f)}</button>
+            <button style="padding:5px 13px;border-radius:999px;font-size:12.5px;font-weight:600;border:none;cursor:pointer;font-family:inherit;transition:all .15s;background:${diveFilter===f?'var(--accent)':'var(--fill)'};color:${diveFilter===f?'#fff':'var(--text-soft)'};" onclick="setDiveFilter('${f}')">${f==='all'?'All':fmt.disciplineLabel(f)}</button>
           `).join('')}
         </div>
         ${isOwn ? `<button class="btn btn-primary btn-sm" onclick="openDiveLogger(onDiveLogged)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg> Log Dive</button>` : ''}
       </div>
       <div>
         ${filtered.length === 0
-          ? '<div style="text-align:center;padding:40px;color:#93A8B1;font-size:14px;">No dives logged yet</div>'
+          ? '<div style="text-align:center;padding:40px;color:var(--text-quiet);font-size:14px;">No dives logged yet</div>'
           : filtered.map(diveRow).join('')
         }
       </div>
     `;
   } else {
     el.innerHTML = posts.length === 0
-      ? '<div style="text-align:center;padding:40px;color:#93A8B1;font-size:14px;">No posts yet</div>'
+      ? '<div style="text-align:center;padding:40px;color:var(--text-quiet);font-size:14px;">No posts yet</div>'
       : posts.map(postRow).join('');
   }
 }
 
 function diveRow(dive) {
   const color = DISC_COLORS[dive.discipline];
-  return `<div class="flex items-center gap-3" style="padding:13px 16px;border-bottom:1px solid #F0F5F7;">
+  return `<div class="flex items-center gap-3" style="padding:13px 16px;border-bottom:1px solid var(--line);">
     <span style="width:9px;height:9px;border-radius:999px;flex:none;background:${color};"></span>
     <div style="flex:1;line-height:1.3;min-width:0;">
-      <div style="font-size:14.5px;font-weight:500;color:#15323D;">${fmt.disciplineLabel(dive.discipline)}</div>
-      <div style="font-size:12px;color:#93A8B1;margin-top:1px;">${dive.location ? escHtml(dive.location) + ' · ' : ''}${new Date(dive.dive_date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div>
+      <div style="font-size:14.5px;font-weight:500;color:var(--text);">${fmt.disciplineLabel(dive.discipline)}</div>
+      <div style="font-size:12px;color:var(--text-quiet);margin-top:1px;">${dive.location ? escHtml(dive.location) + ' · ' : ''}${new Date(dive.dive_date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</div>
     </div>
-    <div style="font-family:'Instrument Serif',Georgia,serif;font-size:22px;color:#15323D;">${fmt.diveValue(dive.discipline, dive.value)}</div>
-    ${isOwn ? `<button class="btn btn-ghost btn-sm" style="color:#C8D8DE;padding:4px 8px;flex-shrink:0;" onclick="deleteDive(${dive.id})">✕</button>` : ''}
+    <div style="font-family:var(--font-display);font-size:22px;color:var(--text);">${fmt.diveValue(dive.discipline, dive.value)}</div>
+    ${isOwn ? `<button class="btn btn-ghost btn-sm" style="color:var(--text-faint);padding:4px 8px;flex-shrink:0;" onclick="deleteDive(${dive.id})">✕</button>` : ''}
   </div>`;
 }
 
 function postRow(post) {
   const isPostOwn = post.user_id === me.id;
-  return `<div style="padding:16px;border-bottom:1px solid #F0F5F7;">
+  return `<div style="padding:16px;border-bottom:1px solid var(--line);">
     <div class="flex items-start gap-3">
       ${fmt.avatar(post.username, post.avatar_color, 34, post.avatar || null)}
       <div class="flex-1" style="min-width:0;">
         <div class="flex" style="justify-content:space-between;align-items:center;">
           <div>
-            <span style="font-weight:600;font-size:14px;color:#15323D;">${escHtml(post.username)}</span>
-            <span style="font-size:12px;color:#93A8B1;margin-left:8px;">${fmt.timeAgo(post.created_at)}</span>
+            <span style="font-weight:600;font-size:14px;color:var(--text);">${escHtml(post.username)}</span>
+            <span style="font-size:12px;color:var(--text-quiet);margin-left:8px;">${fmt.timeAgo(post.created_at)}</span>
           </div>
-          ${isPostOwn ? `<button class="btn btn-ghost btn-sm" style="color:#C8D8DE;padding:4px 8px;" onclick="deletePost(${post.id})">✕</button>` : ''}
+          ${isPostOwn ? `<button class="btn btn-ghost btn-sm" style="color:var(--text-faint);padding:4px 8px;" onclick="deletePost(${post.id})">✕</button>` : ''}
         </div>
-        <p style="margin-top:5px;font-size:14px;color:#34505B;white-space:pre-wrap;line-height:1.5;">${escHtml(post.content)}</p>
+        <p style="margin-top:5px;font-size:14px;color:var(--text-2);white-space:pre-wrap;line-height:1.5;">${escHtml(post.content)}</p>
         <div class="flex gap-3 mt-2 text-quiet" style="font-size:12.5px;">
           <span>♥ ${post.like_count}</span>
           <span>💬 ${post.comment_count}</span>
@@ -232,14 +240,14 @@ function deleteDive(id) {
   overlay.className = 'modal-overlay';
   overlay.innerHTML = `
     <div class="modal" style="max-width:380px;text-align:center;">
-      <div style="width:48px;height:48px;border-radius:50%;background:rgba(192,57,43,0.08);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+      <div style="width:48px;height:48px;border-radius:50%;background:var(--danger-soft);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c0392b" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
       </div>
       <div class="modal-title" style="margin-bottom:8px;">Delete dive?</div>
-      <p style="color:#5B7682;font-size:14px;margin:0 0 24px;">This can't be undone.</p>
+      <p style="color:var(--text-muted);font-size:14px;margin:0 0 24px;">This can't be undone.</p>
       <div style="display:flex;gap:10px;">
         <button id="delCancelBtn" class="btn btn-secondary" style="flex:1;">Cancel</button>
-        <button id="delConfirmBtn" class="btn" style="flex:1;background:linear-gradient(135deg,#c0392b,#962d22);color:#fff;border:none;">Delete</button>
+        <button id="delConfirmBtn" class="btn" style="flex:1;background:var(--danger-grad);color:#fff;border:none;">Delete</button>
       </div>
     </div>`;
   document.body.appendChild(overlay);
@@ -270,6 +278,15 @@ async function deletePost(id) {
     posts = posts.filter(p => p.id !== id);
     render();
   } catch {}
+}
+
+async function toggleBlock() {
+  const blocking = !profile.blocked_by_me;
+  if (blocking && !confirm(`Block ${profile.username}? You won't see each other in Nearby or buddy posts, they can't message you or send buddy requests, and any buddy connection is removed.`)) return;
+  try {
+    if (blocking) { await api.post(`/blocks/${profileId}`); profile.blocked_by_me = true; profile.buddyRelation = null; render(); }
+    else { await api.del(`/blocks/${profileId}`); profile.blocked_by_me = false; render(); }
+  } catch (e) { alert(e.error || 'Action failed'); }
 }
 
 async function handleBuddyAction() {
@@ -318,17 +335,17 @@ function openEditModal() {
 
   const swatchesHtml = headerColorKeys.map(key => `
     <button type="button" class="hc-swatch" data-key="${key}" title="${headerColorLabels[key]}"
-      style="width:36px;height:36px;border-radius:10px;border:3px solid ${selectedHeaderColor===key?'#2E7D97':'transparent'};background:${HEADER_GRADIENTS[key]};cursor:pointer;transition:border-color .15s;outline:none;flex-shrink:0;"
+      style="width:36px;height:36px;border-radius:10px;border:3px solid ${selectedHeaderColor===key?'var(--accent)':'transparent'};background:${HEADER_GRADIENTS[key]};cursor:pointer;transition:border-color .15s;outline:none;flex-shrink:0;"
     ></button>
   `).join('');
 
   const certGroupsHtml = CERT_GROUPS.map(g => `
     <div style="margin-bottom:10px;">
-      <div style="font-size:11.5px;font-weight:700;color:#93A8B1;letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px;">${g.label}</div>
+      <div style="font-size:11.5px;font-weight:700;color:var(--text-quiet);letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px;">${g.label}</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;">
         ${g.items.map(item => `
           <button type="button" class="cert-pill" data-cert="${escHtml(item)}"
-            style="padding:4px 12px;border-radius:999px;font-size:12.5px;font-weight:600;border:1.5px solid ${selectedCerts.has(item)?'#2E7D97':'#DCE7EB'};background:${selectedCerts.has(item)?'rgba(46,125,151,0.1)':'#fff'};color:${selectedCerts.has(item)?'#2E7D97':'#7C95A0'};cursor:pointer;transition:all .15s;font-family:inherit;"
+            style="padding:4px 12px;border-radius:999px;font-size:12.5px;font-weight:600;border:1.5px solid ${selectedCerts.has(item)?'var(--accent)':'var(--line)'};background:${selectedCerts.has(item)?'var(--accent-soft)':'var(--surface)'};color:${selectedCerts.has(item)?'var(--accent)':'var(--text-soft)'};cursor:pointer;transition:all .15s;font-family:inherit;"
           >${escHtml(item)}</button>
         `).join('')}
       </div>
@@ -350,7 +367,7 @@ function openEditModal() {
           <div>
             <label class="btn btn-secondary btn-sm" for="avatarInput" style="cursor:pointer;display:inline-block;">Change photo</label>
             <input type="file" id="avatarInput" accept="image/*" style="display:none;">
-            <div style="font-size:12px;color:#93A8B1;margin-top:5px;">JPG, PNG or WebP · max 5 MB</div>
+            <div style="font-size:12px;color:var(--text-quiet);margin-top:5px;">JPG, PNG or WebP · max 5 MB</div>
           </div>
         </div>
       </div>
@@ -384,7 +401,7 @@ function openEditModal() {
         ${certGroupsHtml}
       </div>
       <div class="form-group">
-        <label style="display:flex;align-items:center;gap:8px;font-size:14.5px;color:#34505B;cursor:pointer;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:14.5px;color:var(--text-2);cursor:pointer;">
           <input type="checkbox" id="editNotifyByEmail" ${profile.notify_by_email ? 'checked' : ''}>
           Email me about likes, comments and buddy requests
         </label>
@@ -402,7 +419,7 @@ function openEditModal() {
     btn.addEventListener('click', () => {
       selectedHeaderColor = btn.dataset.key;
       overlay.querySelectorAll('.hc-swatch').forEach(b => {
-        b.style.borderColor = b.dataset.key === selectedHeaderColor ? '#2E7D97' : 'transparent';
+        b.style.borderColor = b.dataset.key === selectedHeaderColor ? 'var(--accent)' : 'transparent';
       });
       overlay.querySelector('#hcPreview').style.background = headerGradient(selectedHeaderColor);
     });
@@ -418,7 +435,7 @@ function openEditModal() {
         btn.style.color = '#7C95A0';
       } else {
         selectedCerts.add(cert);
-        btn.style.borderColor = '#2E7D97';
+        btn.style.borderColor = 'var(--accent)';
         btn.style.background = 'rgba(46,125,151,0.1)';
         btn.style.color = '#2E7D97';
       }
