@@ -17,8 +17,6 @@
     .row:last-child { border-bottom:none; }
     .filters { display:flex; flex-wrap:wrap; gap:8px; }
     .filters .input { width:auto; flex:1 1 130px; padding:8px 12px; font-size:13.5px; }
-    .toggle-row { display:flex; gap:8px; flex-wrap:wrap; }
-    .toggle-row .disc-btn { flex:0 1 auto; padding:8px 16px; flex-direction:row; }
     .mode-btn.active { background:var(--accent-grad); color:var(--on-accent); border-color:transparent; }
     .safety { font-size:12.5px; color:var(--text-muted); background:var(--fill); border-radius:12px; padding:9px 12px; }
     .empty { text-align:center; padding:30px 12px; }
@@ -67,15 +65,6 @@
     </div>
 
     <div class="form-group">
-      <label class="label">Disciplines</label>
-      <div class="toggle-row" id="discToggles">
-        <button class="disc-btn" data-d="static">Static</button>
-        <button class="disc-btn" data-d="dynamic">Dynamic</button>
-        <button class="disc-btn" data-d="depth">Depth</button>
-      </div>
-    </div>
-
-    <div class="form-group">
       <label class="label">Comfortable depth <span class="text-muted" style="font-weight:400;">(metres, optional)</span></label>
       <input class="input" type="number" id="comfortDepth" min="0" max="300" placeholder="e.g. 25" style="max-width:160px;">
     </div>
@@ -111,12 +100,6 @@
         <option value="100" selected>Within 100 km</option>
         <option value="250">Within 250 km</option>
       </select>
-      <select class="input" id="fDisc">
-        <option value="">Any discipline</option>
-        <option value="static">Static</option>
-        <option value="dynamic">Dynamic</option>
-        <option value="depth">Depth</option>
-      </select>
       <input class="input" type="number" id="fDepth" min="0" max="300" placeholder="Min. depth (m)">
       <select class="input" id="fCert"><option value="">Any certification</option></select>
     </div>
@@ -151,7 +134,6 @@ let nearbySpots = [];      // spots shown on the map
 let map = null, areaCircle = null, spotLayer = null, newSpotMarker = null;
 let mode = 'area';
 let pendingArea = null;    // {lat,lng} picked but not saved
-let selectedDisc = new Set();
 
 // ─── Setup card ──────────────────────────────────────────────────────────────
 
@@ -166,15 +148,8 @@ function fillSetup() {
   document.getElementById('areaName').value = mine.home_area || '';
   document.getElementById('comfortDepth').value = mine.comfort_depth ?? '';
   document.getElementById('discoverable').checked = mine.discoverable;
-  selectedDisc = new Set(mine.disciplines);
-  document.querySelectorAll('#discToggles .disc-btn').forEach(b => b.classList.toggle('selected', selectedDisc.has(b.dataset.d)));
   renderHomeSpots();
 }
-
-document.querySelectorAll('#discToggles .disc-btn').forEach(b => b.onclick = () => {
-  selectedDisc.has(b.dataset.d) ? selectedDisc.delete(b.dataset.d) : selectedDisc.add(b.dataset.d);
-  b.classList.toggle('selected');
-});
 
 function renderHomeSpots() {
   document.getElementById('spotCount').textContent = `(${mine.spots.length}/${mine.max_spots})`;
@@ -310,7 +285,6 @@ document.getElementById('saveArea').onclick = async () => {
   errEl.innerHTML = '';
   const payload = {
     home_area: document.getElementById('areaName').value.trim(),
-    disciplines: [...selectedDisc],
     comfort_depth: document.getElementById('comfortDepth').value || null,
     discoverable: document.getElementById('discoverable').checked,
   };
@@ -358,8 +332,7 @@ async function connect(id, btn) {
 async function loadDivers() {
   const el = document.getElementById('diverList');
   const p = new URLSearchParams({ radius: document.getElementById('fRadius').value });
-  const disc = document.getElementById('fDisc').value, depth = document.getElementById('fDepth').value, cert = document.getElementById('fCert').value;
-  if (disc) p.set('discipline', disc);
+  const depth = document.getElementById('fDepth').value, cert = document.getElementById('fCert').value;
   if (depth) p.set('min_depth', depth);
   if (cert) p.set('cert', cert);
   try {
@@ -379,7 +352,6 @@ async function loadDivers() {
           <div style="font-size:12.5px;color:var(--text-quiet);margin-top:1px;">${[esc(d.home_area), esc(d.distance_band)].filter(Boolean).join(' · ')}</div>
           ${d.shared_spots.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;">${d.shared_spots.map(s => `<span class="chip">Also dives ${esc(s)}</span>`).join('')}</div>` : ''}
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center;">
-            ${d.disciplines.map(x => fmt.badge(x)).join('')}
             ${d.comfort_depth != null ? `<span class="chip chip-quiet">Comfortable to ${d.comfort_depth} m</span>` : ''}
             ${d.certifications.slice(0, 2).map(c => `<span class="chip chip-quiet">${esc(c)}</span>`).join('')}
           </div>
@@ -388,7 +360,7 @@ async function loadDivers() {
       </div>`).join('');
   } catch { el.innerHTML = '<div class="text-muted text-sm">Failed to load</div>'; }
 }
-['fRadius', 'fDisc', 'fCert'].forEach(id => document.getElementById(id).onchange = loadDivers);
+['fRadius', 'fCert'].forEach(id => document.getElementById(id).onchange = loadDivers);
 let depthTimer; document.getElementById('fDepth').oninput = () => { clearTimeout(depthTimer); depthTimer = setTimeout(loadDivers, 350); };
 
 // ─── Looking for a buddy ─────────────────────────────────────────────────────
