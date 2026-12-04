@@ -18,6 +18,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    /* Anchor links glide to their section; sections stop just below the 69px sticky nav. */
+    html { scroll-behavior: smooth; }
+    section[id] { scroll-margin-top: 72px; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     body { font-family: 'Geist', system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: #0B1418; background: #F6F7F8; overflow-x: hidden; }
     a { text-decoration: none; color: inherit; }
     ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #C8D8DE; border-radius: 999px; }
