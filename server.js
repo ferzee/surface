@@ -189,7 +189,9 @@ on('POST', '/api/auth/register', async (_req, res, { body }) => {
 
 on('POST', '/api/auth/login', async (_req, res, { body }) => {
   const { email, password } = body;
-  const user = db.prepare('SELECT * FROM users WHERE email=?').get((email || '').toLowerCase().trim());
+  // The login form accepts either an email address or a username in this field.
+  const login = (email || '').trim();
+  const user = db.prepare('SELECT * FROM users WHERE email=? OR username=?').get(login, login);
   if (!user || !checkPassword(password || '', user.password_hash))
     return send(res, 401, { error: 'Invalid email or password' });
   const { password_hash, ...safe } = user;
