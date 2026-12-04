@@ -103,7 +103,8 @@
       <input class="input" type="number" id="fDepth" min="0" max="300" placeholder="Min. depth (m)">
       <select class="input" id="fCert"><option value="">Any certification</option></select>
     </div>
-    <div id="diverList" class="mt-3"><div class="skeleton" style="height:60px;border-radius:14px;"></div></div>
+    <div id="diverCount" class="text-muted mt-3" style="font-size:13px;" aria-live="polite"></div>
+    <div id="diverList" class="mt-2"><div class="skeleton" style="height:60px;border-radius:14px;"></div></div>
   </div>
 
   <!-- Buddy posts -->
@@ -335,10 +336,14 @@ async function loadDivers() {
   const depth = document.getElementById('fDepth').value, cert = document.getElementById('fCert').value;
   if (depth) p.set('min_depth', depth);
   if (cert) p.set('cert', cert);
+  const countEl = document.getElementById('diverCount');
   try {
     const r = await api.get(`/nearby?${p}`);
-    if (r.needs_setup) { el.innerHTML = setupPrompt('divers near you'); return; }
-    if (!r.divers.length) {
+    if (r.needs_setup) { countEl.textContent = ''; el.innerHTML = setupPrompt('divers near you'); return; }
+    // The API returns at most 50 divers, so 50 means "at least 50".
+    const n = r.divers.length;
+    countEl.textContent = n >= 50 ? 'Showing the first 50 divers' : `${n} ${n === 1 ? 'diver' : 'divers'} found`;
+    if (!n) {
       el.innerHTML = `<div class="empty"><div class="big">∿</div>
         <div style="font-size:14.5px;font-weight:600;color:var(--text-soft);">No divers found yet</div>
         <div style="font-size:13px;color:var(--text-quiet);margin-top:4px;">Try a wider radius, add more home spots, or post a dive so people can find you.</div></div>`;
@@ -358,7 +363,7 @@ async function loadDivers() {
         </div>
         <div style="flex-shrink:0;">${buddyAction(d)}</div>
       </div>`).join('');
-  } catch { el.innerHTML = '<div class="text-muted text-sm">Failed to load</div>'; }
+  } catch { countEl.textContent = ''; el.innerHTML = '<div class="text-muted text-sm">Failed to load</div>'; }
 }
 ['fRadius', 'fCert'].forEach(id => document.getElementById(id).onchange = loadDivers);
 let depthTimer; document.getElementById('fDepth').oninput = () => { clearTimeout(depthTimer); depthTimer = setTimeout(loadDivers, 350); };
