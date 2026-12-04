@@ -224,8 +224,12 @@ function initMap() {
   if (map) return;
   const start = mine.home_lat != null ? [mine.home_lat, mine.home_lng] : [30, 0];
   map = L.map('map').setView(start, mine.home_lat != null ? 9 : 2);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 17, attribution: '&copy; OpenStreetMap contributors',
+  // OSM's tile usage policy blocks browser requests without a Referer. The site
+  // sends Referrer-Policy: same-origin, so override it for tile images only.
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 17,
+    referrerPolicy: 'strict-origin-when-cross-origin',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   }).addTo(map);
   spotLayer = L.layerGroup().addTo(map);
   if (mine.home_lat != null) drawArea(mine.home_lat, mine.home_lng);
