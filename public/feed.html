@@ -68,7 +68,8 @@ function renderPost(post) {
               <a href="/profile.html?id=${post.user_id}" style="font-weight:600;font-size:15px;color:var(--text);text-decoration:none;">${escHtml(post.username)}</a>
               <span style="font-size:12.5px;color:var(--text-quiet);margin-left:8px;">${fmt.timeAgo(post.created_at)}</span>
             </div>
-            ${isOwn ? `<button class="btn btn-ghost btn-sm" style="color:var(--text-faint);padding:4px 8px;border-radius:8px;" onclick="deletePost(${post.id})">✕</button>` : ''}
+            ${isOwn ? `<button class="btn btn-ghost btn-sm" style="color:var(--text-faint);padding:4px 8px;border-radius:8px;" onclick="deletePost(${post.id})" aria-label="Delete post">✕</button>`
+                    : `<button class="btn btn-ghost btn-sm" style="color:var(--text-quiet);padding:4px 8px;border-radius:8px;font-size:12.5px;" onclick="openReport('post', ${post.id}, ${escHtml(JSON.stringify(post.username))})">Report</button>`}
           </div>
           <p style="margin-top:8px;font-size:14.5px;line-height:1.55;color:var(--text-2);white-space:pre-wrap;word-break:break-word;">${escHtml(post.content)}</p>
           <div class="post-actions">
@@ -186,6 +187,7 @@ function renderComments(postId) {
       <div style="background:var(--fill);border-radius:14px;padding:9px 13px;flex:1;min-width:0;">
         <span style="font-weight:600;font-size:13px;color:var(--text);">${escHtml(c.username)}</span>
         <span style="font-size:12px;color:var(--text-quiet);margin-left:8px;">${fmt.timeAgo(c.created_at)}</span>
+        ${c.user_id !== me.id ? `<button type="button" onclick="openReport('comment', ${c.id}, ${escHtml(JSON.stringify(c.username))})" style="background:none;border:0;padding:0;margin-left:8px;font:inherit;font-size:12px;color:var(--text-quiet);cursor:pointer;text-decoration:underline;">Report</button>` : ''}
         <p style="font-size:13.5px;color:var(--text-2);margin-top:3px;line-height:1.45;">${escHtml(c.content)}</p>
       </div>
     </div>

@@ -1,0 +1,33 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  django:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      # mysqlclient (production database driver) builds against the MySQL client library.
+      - name: Install system packages
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libmysqlclient-dev
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      # DJANGO_DEBUG=true uses SQLite and the dev-only secrets, which is all the tests need.
+      - name: Check for missing migrations
+        run: python manage.py makemigrations --check --dry-run
+        env:
+          DJANGO_DEBUG: 'true'
+      - name: Run tests
+        run: python manage.py test
+        env:
+          DJANGO_DEBUG: 'true'

@@ -8,6 +8,7 @@ from pathlib import Path
 from django.db import connection
 from django.db.models import Max, Q
 from django.http import FileResponse, Http404, JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from .auth import check_password, create_token, hash_password, verify_token
@@ -24,6 +25,8 @@ CERT_OPTIONS = {
     'Molchanovs Wave 1', 'Molchanovs Wave 2', 'Molchanovs Wave 3',
 }
 PUBLIC_DIR = Path(__file__).resolve().parent.parent / 'public'
+# Minimum age to join; keep in step with the legal pages and the sign-up popup.
+MIN_AGE = 16
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -40,10 +43,12 @@ def require_auth(view_func):
     def wrapper(request, *args, **kwargs):
         auth = request.headers.get('Authorization', '')
         token = auth[7:] if auth.startswith('Bearer ') else None
-        user_id = verify_token(token)
-        if not user_id:
+        claims = verify_token(token)
+        if not claims:
             return JsonResponse({'error': 'Unauthorized'}, status=401)
-        if not User.objects.filter(id=user_id).exists():
+        user_id, version = claims
+        # A deleted account, or a password reset since the token was issued, signs it out.
+        if not User.objects.filter(id=user_id, token_version=version).exists():
             return JsonResponse({'error': 'Unauthorized'}, status=401)
         request.user_id = user_id
         return view_func(request, *args, **kwargs)
@@ -120,13 +125,16 @@ def register(request):
         return JsonResponse({'error': 'All fields required'}, status=400)
     if len(password) < 6:
         return JsonResponse({'error': 'Password must be at least 6 characters'}, status=400)
+    if data.get('age_confirmed') is not True:
+        return JsonResponse({'error': f'You must be {MIN_AGE} or older to join Surface'}, status=400)
     try:
         user = User.objects.create(
             username=username, email=email,
             password_hash=hash_password(password),
             avatar_color=random.choice(COLORS),
+            age_confirmed_at=timezone.now(),
         )
-        return JsonResponse({'token': create_token(user.id), 'user': user_dict(user)})
+        return JsonResponse({'token': create_token(user.id, user.token_version), 'user': user_dict(user)})
     except Exception as e:
         msg = str(e)
         error = 'Username or email already taken' if 'UNIQUE' in msg else 'Could not create account'
@@ -149,7 +157,7 @@ def login(request):
             return JsonResponse({'error': 'Invalid email/username or password'}, status=401)
     if not check_password(password, user.password_hash):
         return JsonResponse({'error': 'Invalid email/username or password'}, status=401)
-    return JsonResponse({'token': create_token(user.id), 'user': user_dict(user)})
+    return JsonResponse({'token': create_token(user.id, user.token_version), 'user': user_dict(user)})
 
 
 # ── Users ─────────────────────────────────────────────────────────────────────
@@ -192,6 +200,9 @@ def me(request):
         User.objects.filter(id=request.user_id).update(**update_fields)
         user = User.objects.get(id=request.user_id)
         return JsonResponse(user_dict(user))
+    if request.method == 'DELETE':
+        from .account_views import delete_account
+        return delete_account(request)
     return JsonResponse({'error': 'Method not allowed'}, status=405)
 
 

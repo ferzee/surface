@@ -1,0 +1,57 @@
+/* Shared styles for the Privacy, Terms and Safety policy pages.
+   Matches the homepage look (index.html has its own inline styles). */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { font-family: 'Geist', system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: #0B1418; background: #F6F7F8; }
+a { color: #0A7EA0; }
+
+/* Top bar */
+.legal-nav { position: sticky; top: 0; z-index: 10; backdrop-filter: blur(14px); background: rgba(246,247,248,0.85); border-bottom: 1px solid rgba(21,50,61,0.06); }
+.legal-nav-row { max-width: 1180px; margin: 0 auto; padding: 16px 28px; display: flex; align-items: center; gap: 18px; }
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; }
+.brand-icon { width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(160deg,#22C3D6,#0A6E9A); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.brand-name { font-size: 21px; color: #0B1418; font-weight: 650; letter-spacing: -0.035em; }
+.nav-right { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+.nav-link { font-size: 14.5px; color: #5B7682; text-decoration: none; transition: color .15s; }
+.nav-link:hover { color: #0B1418; }
+.nav-cta { display: inline-flex; align-items: center; padding: 9px 18px; border-radius: 10px; background: #0B1418; color: #fff; font-size: 14px; font-weight: 600; text-decoration: none; transition: background .15s; }
+.nav-cta:hover { background: #0A7EA0; }
+
+/* Page */
+.legal { max-width: 760px; margin: 0 auto; padding: 48px 28px 80px; }
+.legal-tabs { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; background: #E9EDEF; border-radius: 12px; margin-bottom: 36px; }
+.legal-tabs a { padding: 8px 16px; border-radius: 9px; font-size: 13.5px; font-weight: 500; color: #4D6770; text-decoration: none; }
+.legal-tabs a:hover { color: #0B1418; }
+.legal-tabs a[aria-current="page"] { background: #fff; color: #0B1418; font-weight: 600; box-shadow: 0 1px 3px rgba(11,20,24,0.08); }
+.legal h1 { font-size: clamp(32px, 5vw, 44px); line-height: 1.1; font-weight: 700; letter-spacing: -0.035em; }
+.legal .updated { font-size: 14px; color: #5B7682; margin-top: 10px; }
+.legal .lead { font-size: 18px; line-height: 1.6; color: #2E4650; margin-top: 22px; }
+.legal h2 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; margin: 44px 0 12px; scroll-margin-top: 84px; }
+.legal h3 { font-size: 16.5px; font-weight: 650; margin: 24px 0 8px; }
+.legal p, .legal li { font-size: 16px; line-height: 1.7; color: #2E4650; }
+.legal p + p { margin-top: 12px; }
+.legal ul { margin: 10px 0 0 22px; }
+.legal li + li { margin-top: 6px; }
+.legal strong { color: #0B1418; font-weight: 600; }
+.callout { margin-top: 24px; padding: 16px 18px; border-radius: 14px; background: #E6F4F7; border: 1px solid #BFE3EC; }
+.callout p { color: #10384A; }
+.callout.warn { background: #FFF4E5; border-color: #F5D9A8; }
+.callout.warn p { color: #5C3B06; }
+
+/* Details the site owner still has to fill in */
+mark.fill { background: #FFF1B8; color: #5C4A00; padding: 1px 5px; border-radius: 5px; font-weight: 600; }
+
+/* Footer */
+.legal-footer { background: #0E2A33; color: #7F9BA6; }
+.legal-footer-row { max-width: 1180px; margin: 0 auto; padding: 26px 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13.5px; }
+.legal-footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+.legal-footer a { color: #9FBCC6; text-decoration: none; }
+.legal-footer a:hover { color: #fff; }
+
+@media (max-width: 520px) {
+  .legal-nav-row { padding: 12px 16px; gap: 12px; }
+  .nav-right { gap: 12px; }
+  .legal { padding: 32px 16px 64px; }
+  .legal-footer-row { padding: 22px 16px; }
+}

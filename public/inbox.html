@@ -48,6 +48,13 @@
     }
     .convo-row { display: flex; margin-bottom: 8px; }
     .convo-row.mine { justify-content: flex-end; }
+    .convo-row { align-items: center; gap: 6px; }
+    .convo-report {
+      background: none; border: 0; padding: 4px 6px; font: inherit; font-size: 12px; color: var(--text-quiet);
+      cursor: pointer; opacity: 0; transition: opacity .15s; border-radius: 6px;
+    }
+    .convo-row:hover .convo-report, .convo-report:focus-visible { opacity: 1; }
+    @media (hover: none) { .convo-report { opacity: .7; } }
     #convoPanel { display: none; }
     #convoPanel.open { display: flex; flex-direction: column; }
     .unread-badge {
@@ -294,6 +301,7 @@ function renderMessages(msgs) {
     const mine = m.sender_id === me.id;
     return `<div class="convo-row ${mine ? 'mine' : ''}">
       <div class="convo-bubble ${mine ? 'mine' : 'theirs'}">${escHtml(m.content)}</div>
+      ${mine ? '' : `<button type="button" class="convo-report" onclick="openReport('message', ${m.id}, activePartnerUsername)" aria-label="Report this message">Report</button>`}
     </div>`;
   }).join('');
   el.scrollTop = el.scrollHeight;

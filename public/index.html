@@ -1,15 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-7C4PM17ZSB"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-7C4PM17ZSB');
-  </script>
   <meta charset="UTF-8">
+  <!-- Google Analytics loads only after the visitor accepts cookies (see consent.js) -->
+  <script src="/consent.js" data-analytics="G-7C4PM17ZSB" defer></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Surface — Never dive alone.</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
@@ -18,6 +12,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    /* Anchor links glide to their section; sections stop just below the 69px sticky nav. */
+    html { scroll-behavior: smooth; }
+    section[id] { scroll-margin-top: 72px; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     body { font-family: 'Geist', system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: #0B1418; background: #F6F7F8; overflow-x: hidden; }
     a { text-decoration: none; color: inherit; }
     ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: #C8D8DE; border-radius: 999px; }
@@ -75,13 +73,50 @@
     @media (max-width: 860px) { .nav-sections { display: none !important; } }
     @media (max-width: 700px) { .community-grid > * { grid-column: 1 / -1 !important; } .community-grid > [style*="height:340px"] { height: 220px !important; } }
     @media (max-width: 520px) { .nav-row { padding: 12px 16px !important; gap: 12px !important; } }
+
+    /* Sign-up popup */
+    .signup-dialog {
+      width: min(420px, calc(100vw - 32px)); margin: auto; padding: 32px 28px 26px;
+      border: none; border-radius: 20px; background: #fff; color: #0B1418;
+      box-shadow: 0 30px 80px -20px rgba(11,20,24,0.45);
+    }
+    .signup-dialog[open] { animation: srise .28s ease-out; }
+    .signup-dialog::backdrop { background: rgba(11,20,24,0.45); backdrop-filter: blur(4px); }
+    .signup-close {
+      position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; border: none; border-radius: 10px;
+      background: transparent; color: #5B7682; font-size: 20px; line-height: 1; cursor: pointer;
+    }
+    .signup-close:hover { background: #F1F3F4; color: #0B1418; }
+    .signup-dialog h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+    .signup-dialog .sub { font-size: 14.5px; color: #5B7682; margin: 6px 0 22px; }
+    .signup-field { display: block; margin-bottom: 14px; }
+    .signup-field span { display: block; font-size: 13px; font-weight: 600; color: #2E4650; margin-bottom: 6px; }
+    .signup-field input {
+      width: 100%; padding: 11px 13px; border: 1px solid #D6DADD; border-radius: 10px;
+      font: inherit; font-size: 15px; color: #0B1418; background: #fff; transition: border-color .15s, box-shadow .15s;
+    }
+    .signup-field input:focus { outline: none; border-color: #0A7EA0; box-shadow: 0 0 0 3px rgba(10,126,160,0.15); }
+    .signup-error { font-size: 13.5px; color: #B42318; background: #FEF3F2; border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; }
+    .signup-submit {
+      width: 100%; justify-content: center; margin-top: 4px; border: none; cursor: pointer; font-family: inherit;
+    }
+    .signup-submit:disabled { opacity: .6; cursor: default; transform: none; }
+    .signup-alt { font-size: 13.5px; color: #5B7682; text-align: center; margin-top: 18px; }
+    .signup-alt a { color: #0A7EA0; font-weight: 600; }
+    .signup-legal { font-size: 12.5px; line-height: 1.5; color: #6E8C97; text-align: center; margin-top: 12px; }
+    .signup-legal a { color: #4D6770; text-decoration: underline; }
+    .signup-check { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; color: #2E4650; margin: 2px 0 14px; cursor: pointer; line-height: 1.45; }
+    .signup-check input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: #0A7EA0; flex-shrink: 0; }
+    .signup-notice { font-size: 13.5px; color: #05603A; background: #ECFDF3; border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; line-height: 1.5; }
+    .signup-forgot { display: block; text-align: right; font-size: 13px; color: #0A7EA0; font-weight: 600; margin: -6px 0 14px; }
+    @media (prefers-reduced-motion: reduce) { .signup-dialog[open] { animation: none; } }
   </style>
 </head>
 <body>
 <script src="/app.js"></script>
 <script>
-  // Redirect logged-in users straight to their feed
-  if (Auth.getToken()) location.replace('/feed.html');
+  // Redirect logged-in users straight to their feed (but let a password reset link through)
+  if (Auth.getToken() && !new URLSearchParams(location.search).has('reset')) location.replace('/feed.html');
 </script>
 
 <!-- ═══════════════════ NAV ═══════════════════ -->
@@ -100,8 +135,8 @@
       <a href="#safety"      class="nav-link">Safety</a>
     </div>
     <div style="margin-left:auto; display:flex; align-items:center; gap:18px;">
-      <a href="/login.html" class="nav-link">Sign in</a>
-      <a href="/register.html" style="display:inline-flex; align-items:center; gap:8px; padding:9px 18px; border-radius:10px; background:#0B1418; color:#fff; font-size:14px; font-weight:600; transition:background .15s;" onmouseover="this.style.background='#0A7EA0'" onmouseout="this.style.background='#0B1418'">Join free</a>
+      <a href="/?login" class="nav-link" data-auth="login" aria-haspopup="dialog">Sign in</a>
+      <a href="/?signup" data-auth="signup" aria-haspopup="dialog" style="display:inline-flex; align-items:center; gap:8px; padding:9px 18px; border-radius:10px; background:#0B1418; color:#fff; font-size:14px; font-weight:600; transition:background .15s;" onmouseover="this.style.background='#0A7EA0'" onmouseout="this.style.background='#0B1418'">Join free</a>
     </div>
   </div>
 </nav>
@@ -119,7 +154,7 @@
       <h1 style="font-family:'Geist',system-ui,sans-serif; font-size:clamp(52px,6vw,74px); line-height:1.02; margin:22px 0 0; font-weight:650; letter-spacing:-0.035em;">Never dive alone.</h1>
       <p style="font-size:19px; line-height:1.55; color:#4D6770; max-width:480px; margin:22px 0 0;">Surface connects you with safety buddies nearby, logs every static, dynamic and depth dive, and turns solo training into a community that has your back.</p>
       <div style="display:flex; align-items:center; gap:14px; margin-top:32px; flex-wrap:wrap;">
-        <a href="/register.html" class="btn-primary-hero">
+        <a href="/?signup" class="btn-primary-hero" data-auth="signup" aria-haspopup="dialog">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3v15m0 0-4-4m4 4 4-4" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Get started — it's free
         </a>
@@ -216,7 +251,7 @@
 <section style="background:#F6F7F8;">
   <div style="max-width:880px; margin:0 auto; padding:104px 28px; text-align:center;">
     <div style="font-size:13px; font-weight:600; letter-spacing:1.4px; text-transform:uppercase; color:#0A7EA0;">The one rule</div>
-    <p style="font-family:'Geist',system-ui,sans-serif; font-size:clamp(30px,4vw,44px); line-height:1.22; margin:20px 0 0; color:#1B3A45; font-weight:650; letter-spacing:-0.035em;">Freediving has a single, non-negotiable rule — <span style="color:#0A7EA0;">never dive alone.</span> Yet most of us, most days, have no one to dive with.</p>
+    <p style="font-family:'Geist',system-ui,sans-serif; font-size:clamp(30px,4vw,44px); line-height:1.22; margin:20px 0 0; color:#1B3A45; font-weight:650; letter-spacing:-0.035em;">Freediving has a single, non-negotiable rule — <span style="color:#0A7EA0;">never dive alone.</span> Yet some days, we have no one to dive with.</p>
     <p style="font-size:17px; color:#5B7682; line-height:1.6; max-width:560px; margin:26px auto 0;">Surface exists to solve exactly that. Find a buddy who matches your level and goals, agree on a plan, and keep each other safe — in the water and out.</p>
   </div>
 </section>
@@ -497,11 +532,11 @@
       <h2 style="font-family:'Geist',system-ui,sans-serif; font-size:clamp(38px,5vw,56px); margin:18px 0 0; line-height:1.05; color:#0B1418; font-weight:650; letter-spacing:-0.035em;">Your next dive starts<br>on the Surface</h2>
       <p style="font-size:18px; color:#5B7682; max-width:480px; margin:20px auto 0; line-height:1.55;">Find your buddy, log your bests and never dive alone again. Free to join.</p>
       <div style="display:flex; align-items:center; justify-content:center; gap:14px; margin-top:34px; flex-wrap:wrap;">
-        <a href="/register.html" class="btn-cta-dark" style="background:#0B1418; color:#fff;">
+        <a href="/?signup" class="btn-cta-dark" data-auth="signup" aria-haspopup="dialog" style="background:#0B1418; color:#fff;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3v15m0 0-4-4m4 4 4-4" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Create free account
         </a>
-        <a href="/login.html" class="btn-cta-dark" style="background:#fff; color:#0B1418; border:1px solid #D6DADD;">
+        <a href="/?login" class="btn-cta-dark" data-auth="login" aria-haspopup="dialog" style="background:#fff; color:#0B1418; border:1px solid #D6DADD;">
           Sign in
         </a>
       </div>
@@ -533,16 +568,17 @@
     <div style="flex:1 1 150px;">
       <div style="color:#fff; font-weight:600; font-size:14px; margin-bottom:16px;">Account</div>
       <div style="display:flex; flex-direction:column; gap:11px;">
-        <a href="/register.html" class="footer-link">Create account</a>
-        <a href="/login.html"    class="footer-link">Sign in</a>
+        <a href="/?signup" class="footer-link" data-auth="signup" aria-haspopup="dialog">Create account</a>
+        <a href="/?login" class="footer-link" data-auth="login" aria-haspopup="dialog">Sign in</a>
       </div>
     </div>
     <div style="flex:1 1 150px;">
       <div style="color:#fff; font-weight:600; font-size:14px; margin-bottom:16px;">Legal</div>
       <div style="display:flex; flex-direction:column; gap:11px;">
-        <a href="#" class="footer-link">Privacy</a>
-        <a href="#" class="footer-link">Terms</a>
-        <a href="#" class="footer-link">Safety policy</a>
+        <a href="/privacy.html" class="footer-link">Privacy</a>
+        <a href="/terms.html" class="footer-link">Terms</a>
+        <a href="/safety.html" class="footer-link">Safety policy</a>
+        <a href="/privacy.html#cookies" class="footer-link" data-cookie-settings>Cookie settings</a>
       </div>
     </div>
   </div>
@@ -553,6 +589,222 @@
     </div>
   </div>
 </footer>
+
+<!-- Sign-up and sign-in popups. Links marked data-auth="signup" or data-auth="login"
+     open them in place; their hrefs (/?signup, /?login) open this page with the
+     popup already showing, for new tabs and for redirects from elsewhere in the app. -->
+<dialog id="signupDialog" class="signup-dialog" aria-labelledby="signupTitle">
+  <button type="button" class="signup-close" data-close aria-label="Close">×</button>
+  <h2 id="signupTitle">Join the community</h2>
+  <p class="sub">Create your freediving profile. It's free.</p>
+  <form id="signupForm" novalidate>
+    <label class="signup-field"><span>Username</span>
+      <input type="text" name="username" autocomplete="username" placeholder="deepdiver123" required></label>
+    <label class="signup-field"><span>Email</span>
+      <input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+    <label class="signup-field"><span>Password</span>
+      <input type="password" name="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required></label>
+    <!-- Minimum age: keep in step with MIN_AGE in api/views.py and the legal pages -->
+    <label class="signup-check"><input type="checkbox" name="age" required> <span>I'm 16 or older</span></label>
+    <div data-err role="alert"></div>
+    <button type="submit" class="btn-primary-hero signup-submit">Create account</button>
+    <p class="signup-legal">By creating an account you agree to our <a href="/terms.html">Terms</a> and <a href="/safety.html">Safety policy</a>, and you've read our <a href="/privacy.html">Privacy policy</a>.</p>
+  </form>
+  <p class="signup-alt">Already have an account? <a href="/?login" data-auth="login">Sign in</a></p>
+</dialog>
+
+<dialog id="loginDialog" class="signup-dialog" aria-labelledby="loginTitle">
+  <button type="button" class="signup-close" data-close aria-label="Close">×</button>
+  <h2 id="loginTitle">Welcome back</h2>
+  <p class="sub">Sign in to your account.</p>
+  <form id="loginForm" novalidate>
+    <label class="signup-field"><span>Email or username</span>
+      <input type="text" name="email" autocomplete="username" placeholder="you@example.com or alice" required></label>
+    <label class="signup-field"><span>Password</span>
+      <input type="password" name="password" autocomplete="current-password" placeholder="••••••••" required></label>
+    <a href="/?forgot" class="signup-forgot" data-auth="forgot">Forgot password?</a>
+    <div data-err role="alert"></div>
+    <button type="submit" class="btn-primary-hero signup-submit">Sign in</button>
+  </form>
+  <p class="signup-alt">New to Surface? <a href="/?signup" data-auth="signup">Create an account</a></p>
+</dialog>
+
+<dialog id="forgotDialog" class="signup-dialog" aria-labelledby="forgotTitle">
+  <button type="button" class="signup-close" data-close aria-label="Close">×</button>
+  <h2 id="forgotTitle">Reset your password</h2>
+  <p class="sub">Enter the email address on your account and we'll send you a link to choose a new password.</p>
+  <div data-done hidden role="status"></div>
+  <form id="forgotForm" novalidate>
+    <label class="signup-field"><span>Email</span>
+      <input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+    <div data-err role="alert"></div>
+    <button type="submit" class="btn-primary-hero signup-submit">Send reset link</button>
+  </form>
+  <p class="signup-alt">Remembered it? <a href="/?login" data-auth="login">Sign in</a></p>
+</dialog>
+
+<dialog id="resetDialog" class="signup-dialog" aria-labelledby="resetTitle">
+  <button type="button" class="signup-close" data-close aria-label="Close">×</button>
+  <h2 id="resetTitle">Choose a new password</h2>
+  <p class="sub">You'll be signed out on all your devices, then you can sign in with the new password.</p>
+  <form id="resetForm" novalidate>
+    <label class="signup-field"><span>New password</span>
+      <input type="password" name="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required></label>
+    <div data-err role="alert"></div>
+    <button type="submit" class="btn-primary-hero signup-submit">Set new password</button>
+  </form>
+  <p class="signup-alt">Link expired? <a href="/?forgot" data-auth="forgot">Send a new one</a></p>
+</dialog>
+
+<dialog id="deletedDialog" class="signup-dialog" aria-labelledby="deletedTitle">
+  <button type="button" class="signup-close" data-close aria-label="Close">×</button>
+  <h2 id="deletedTitle">Your account is deleted</h2>
+  <p class="sub" style="margin-bottom:0;">Your profile, dives, posts and messages are gone. Thanks for diving with Surface, and stay safe out there.</p>
+</dialog>
+
+<script>
+(() => {
+  const POPUPS = {
+    signup: {
+      dialog: document.getElementById('signupDialog'),
+      busy: 'Creating account…',
+      validate: f => {
+        if (!f.username.value.trim() || !f.email.value.trim() || !f.password.value) return 'Please fill in all fields.';
+        if (!f.email.checkValidity()) return 'Please enter a valid email address.';
+        if (f.password.value.length < 6) return 'Password must be at least 6 characters.';
+        if (!f.age.checked) return "Please confirm you're 16 or older.";
+      },
+      send: f => api.post('/auth/register', {
+        username: f.username.value.trim(), email: f.email.value.trim(), password: f.password.value,
+        age_confirmed: f.age.checked }),
+      failed: 'Registration failed. Please try again.',
+    },
+    login: {
+      dialog: document.getElementById('loginDialog'),
+      busy: 'Signing in…',
+      validate: f => { if (!f.email.value.trim() || !f.password.value) return 'Please enter your email or username and password.'; },
+      send: f => api.post('/auth/login', { email: f.email.value.trim(), password: f.password.value }),
+      failed: 'Sign in failed. Please try again.',
+    },
+    forgot: {
+      dialog: document.getElementById('forgotDialog'),
+      busy: 'Sending…',
+      validate: f => { if (!f.email.checkValidity() || !f.email.value.trim()) return 'Please enter a valid email address.'; },
+      send: f => api.post('/auth/forgot', { email: f.email.value.trim() }),
+      // The answer is the same whether or not the address has an account.
+      done: (data, f, dialog) => {
+        const msg = dialog.querySelector('[data-done]');
+        msg.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = 'signup-notice';
+        div.textContent = `If ${f.email.value.trim()} has a Surface account, we've emailed it a reset link. It works for an hour. Check your spam folder if it doesn't arrive.`;
+        msg.appendChild(div);
+        msg.hidden = false;
+        f.hidden = true;
+      },
+      failed: 'Could not send the email. Please try again.',
+    },
+    reset: {
+      dialog: document.getElementById('resetDialog'),
+      busy: 'Saving…',
+      validate: f => { if (f.password.value.length < 6) return 'Password must be at least 6 characters.'; },
+      send: f => api.post('/auth/reset', { token: resetToken, password: f.password.value }),
+      done: () => {
+        Auth.clear();
+        open('login', 'Your password is changed. Sign in with your new password.');
+      },
+      failed: 'Could not change your password. Please try again.',
+    },
+    deleted: { dialog: document.getElementById('deletedDialog') },
+  };
+  const params = new URLSearchParams(location.search);
+  const resetToken = params.get('reset');
+  if (typeof HTMLDialogElement !== 'function') return;
+
+  const showError = (dialog, msg) => {
+    const el = dialog.querySelector('[data-err]');
+    el.innerHTML = '';
+    if (!msg) return;
+    const div = document.createElement('div');
+    div.className = 'signup-error';
+    div.textContent = msg;
+    el.appendChild(div);
+  };
+
+  const open = (name, notice) => {
+    Object.values(POPUPS).forEach(p => p.dialog.open && p.dialog.close());
+    const { dialog } = POPUPS[name];
+    const form = dialog.querySelector('form');
+    if (form) {
+      showError(dialog, '');
+      form.hidden = false;
+      const done = dialog.querySelector('[data-done]');
+      if (done) done.hidden = true;
+      if (notice) {
+        const div = document.createElement('div');
+        div.className = 'signup-notice';
+        div.setAttribute('role', 'status');
+        div.textContent = notice;
+        dialog.querySelector('[data-err]').appendChild(div);
+      }
+    }
+    dialog.showModal();
+    (dialog.querySelector('form input') || dialog.querySelector('[data-close]')).focus();
+  };
+
+  document.querySelectorAll('[data-auth]').forEach(link => link.addEventListener('click', e => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;  // let new-tab/window clicks through
+    e.preventDefault();
+    open(link.dataset.auth);
+  }));
+
+  // /?login and /?signup (links opened in a new tab, the app's sign-in redirect,
+  // and the old /login.html and /register.html addresses) open the popup on load,
+  // as do /?forgot, /?reset=<token> (the emailed link) and /?deleted (after deleting an account).
+  const fromUrl = ['login', 'signup', 'forgot', 'reset', 'deleted'].find(k => params.has(k));
+  if (fromUrl) open(fromUrl);
+
+  Object.values(POPUPS).forEach(p => {
+    const { dialog } = p;
+    dialog.addEventListener('close', () => {
+      if (fromUrl && location.search) history.replaceState(null, '', location.pathname + location.hash);
+    });
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
+    // Close when clicking the dimmed backdrop (outside the dialog box)
+    dialog.addEventListener('click', e => {
+      const r = dialog.getBoundingClientRect();
+      if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dialog.close();
+    });
+    const form = dialog.querySelector('form');
+    if (!form) return;
+    const submit = form.querySelector('[type=submit]');
+    const label = submit.textContent;
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const problem = p.validate(form);
+      if (problem) return showError(dialog, problem);
+      showError(dialog, '');
+      submit.disabled = true;
+      submit.textContent = p.busy;
+      try {
+        const data = await p.send(form);
+        if (p.done) {
+          p.done(data, form, dialog);
+          submit.disabled = false;
+          submit.textContent = label;
+          return;
+        }
+        Auth.set(data.user, data.token);
+        location.href = '/feed.html';
+      } catch (err) {
+        showError(dialog, err.error || p.failed);
+        submit.disabled = false;
+        submit.textContent = label;
+      }
+    });
+  });
+})();
+</script>
 
 </body>
 </html>

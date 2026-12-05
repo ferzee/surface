@@ -86,6 +86,7 @@ function render() {
                 <button class="btn ${buddyBtnClass} btn-sm" id="buddyBtn" ${buddyDisabled ? 'disabled' : ''}>${buddyBtnLabel}</button>
                 <button class="btn btn-secondary btn-sm" onclick="location.href='/inbox.html?to=${profileId}'">Message</button>
                 <button class="btn btn-ghost btn-sm" id="blockBtn" onclick="toggleBlock()" title="Blocked divers can't find, message or buddy you">${profile.blocked_by_me ? 'Unblock' : 'Block'}</button>
+                <button class="btn btn-ghost btn-sm" onclick="openReport('user', profileId, profile.username)">Report</button>
                </div>`
           }
         </div>
@@ -411,6 +412,11 @@ function openEditModal() {
         <button class="btn btn-secondary flex-1" id="editCancel">Cancel</button>
         <button class="btn btn-primary flex-1" id="editSave">Save</button>
       </div>
+      <div style="margin-top:26px;padding-top:18px;border-top:1px solid var(--line);">
+        <div style="font-size:14px;font-weight:600;color:var(--text);">Delete account</div>
+        <p style="font-size:13px;color:var(--text-muted);margin:4px 0 10px;line-height:1.5;">Permanently delete your profile, dives, posts, comments, messages and buddies.</p>
+        <button class="btn btn-sm" id="deleteAccountBtn" type="button" style="background:var(--danger-soft);color:var(--danger);border:1px solid var(--danger-line);">Delete my account…</button>
+      </div>
     </div>
   `;
   document.body.appendChild(overlay);
@@ -443,6 +449,7 @@ function openEditModal() {
   });
 
   const close = () => overlay.remove();
+  overlay.querySelector('#deleteAccountBtn').addEventListener('click', () => { close(); openDeleteAccount(); });
   overlay.querySelector('#editClose').addEventListener('click', close);
   overlay.querySelector('#editCancel').addEventListener('click', close);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
@@ -487,6 +494,49 @@ function openEditModal() {
     } catch(e) {
       errEl.innerHTML = `<div class="alert-error">${e.error || 'Save failed'}</div>`;
       btn.disabled = false; btn.textContent = 'Save';
+    }
+  });
+}
+
+function openDeleteAccount() {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <span class="modal-title">Delete your account?</span>
+        <button class="modal-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="delAccForm">
+        <p style="font-size:14px;color:var(--text-2);line-height:1.55;margin:-6px 0 14px;">This permanently deletes your profile, dives, posts, comments, likes, messages, buddy connections, events and dive area. <strong>It can't be undone.</strong></p>
+        <div class="form-group">
+          <label class="label" for="delAccPw">Enter your password to confirm</label>
+          <input class="input" type="password" id="delAccPw" autocomplete="current-password" required>
+        </div>
+        <div id="delAccErr"></div>
+        <div class="flex gap-2 mt-3">
+          <button class="btn btn-secondary flex-1" type="button" data-close>Cancel</button>
+          <button class="btn flex-1" type="submit" style="background:var(--danger-grad);color:#fff;border:none;">Delete account</button>
+        </div>
+      </form>
+    </div>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelectorAll('.modal-close, [data-close]').forEach(b => b.onclick = close);
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  overlay.querySelector('#delAccForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = overlay.querySelector('[type=submit]');
+    const err = overlay.querySelector('#delAccErr');
+    err.innerHTML = '';
+    btn.disabled = true; btn.textContent = 'Deleting…';
+    try {
+      await api.del('/users/me', { password: overlay.querySelector('#delAccPw').value });
+      Auth.clear();
+      location.replace('/?deleted');
+    } catch (ex) {
+      err.innerHTML = `<div class="alert-error">${escHtml(ex.error || 'Could not delete your account')}</div>`;
+      btn.disabled = false; btn.textContent = 'Delete account';
     }
   });
 }
