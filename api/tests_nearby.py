@@ -241,3 +241,16 @@ class ProfilePrivacyTests(Api, TestCase):
         a, b = make_user('a'), make_user('b')
         self.assertNotIn('email', self.call('get', f'/users/{a.id}', b).json())
         self.assertEqual(self.call('get', f'/users/{a.id}', a).json()['email'], 'a@example.com')
+
+
+class NearbyPagingTests(Api, TestCase):
+    def test_pages_through_all_divers(self):
+        me = make_user('me', 41.39, 2.17)
+        for i in range(57):
+            make_user(f'diver{i:02d}', 41.39, 2.17)
+        first = self.call('get', '/nearby?radius=25', me).json()
+        self.assertEqual((first['total'], len(first['divers']), first['has_more']), (57, 50, True))
+        second = self.call('get', '/nearby?radius=25&offset=50', me).json()
+        self.assertEqual((len(second['divers']), second['has_more']), (7, False))
+        names = [d['username'] for d in first['divers'] + second['divers']]
+        self.assertEqual(len(set(names)), 57)

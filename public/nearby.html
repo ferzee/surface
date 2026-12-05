@@ -344,26 +344,8 @@ async function connect(id, btn) {
   catch (e) { btn.disabled = false; btn.textContent = 'Connect'; alert(e.error || 'Failed to send request'); }
 }
 
-async function loadDivers() {
-  const el = document.getElementById('diverList');
-  const p = new URLSearchParams({ radius: document.getElementById('fRadius').value });
-  const depth = document.getElementById('fDepth').value, cert = document.getElementById('fCert').value;
-  if (depth) p.set('min_depth', depth);
-  if (cert) p.set('cert', cert);
-  const countEl = document.getElementById('diverCount');
-  try {
-    const r = await api.get(`/nearby?${p}`);
-    if (r.needs_setup) { countEl.textContent = ''; el.innerHTML = setupPrompt('divers near you'); return; }
-    // The API returns at most 50 divers, so 50 means "at least 50".
-    const n = r.divers.length;
-    countEl.textContent = n >= 50 ? 'Showing the first 50 divers' : `${n} ${n === 1 ? 'diver' : 'divers'} found`;
-    if (!n) {
-      el.innerHTML = `<div class="empty"><div class="big">∿</div>
-        <div style="font-size:14.5px;font-weight:600;color:var(--text-soft);">No divers found yet</div>
-        <div style="font-size:13px;color:var(--text-quiet);margin-top:4px;">Try a wider radius, add more home spots, or post a dive so people can find you.</div></div>`;
-      return;
-    }
-    el.innerHTML = r.divers.map(d => `
+function diverRow(d) {
+  return `
       <div class="row">
         <a href="/profile.html?id=${d.id}" style="flex-shrink:0;text-decoration:none;">${fmt.avatar(d.username, d.avatar_color, 44, d.avatar || null)}</a>
         <div class="flex-1" style="min-width:0;">
@@ -376,11 +358,50 @@ async function loadDivers() {
           </div>
         </div>
         <div style="flex-shrink:0;">${buddyAction(d)}</div>
-      </div>`).join('');
-  } catch { countEl.textContent = ''; el.innerHTML = '<div class="text-muted text-sm">Failed to load</div>'; }
+      </div>`;
 }
-['fRadius', 'fCert'].forEach(id => document.getElementById(id).onchange = loadDivers);
-let depthTimer; document.getElementById('fDepth').oninput = () => { clearTimeout(depthTimer); depthTimer = setTimeout(loadDivers, 350); };
+
+// Each change of filters starts a new search; an older search's results are ignored.
+let diverSearch = 0;
+async function loadDivers(append = false) {
+  const el = document.getElementById('diverList');
+  const countEl = document.getElementById('diverCount');
+  const shown = append ? el.querySelectorAll('.row').length : 0;
+  const p = new URLSearchParams({ radius: document.getElementById('fRadius').value });
+  const depth = document.getElementById('fDepth').value, cert = document.getElementById('fCert').value;
+  if (depth) p.set('min_depth', depth);
+  if (cert) p.set('cert', cert);
+  if (shown) p.set('offset', shown);
+  const search = append ? diverSearch : ++diverSearch;
+  const moreBtn = document.getElementById('moreDivers');
+  if (moreBtn) { moreBtn.disabled = true; moreBtn.textContent = 'Loading…'; }
+  try {
+    const r = await api.get(`/nearby?${p}`);
+    if (search !== diverSearch) return;
+    if (r.needs_setup) { countEl.textContent = ''; el.innerHTML = setupPrompt('divers near you'); return; }
+    const n = r.total;
+    countEl.textContent = `${n} ${n === 1 ? 'diver' : 'divers'} found`;
+    if (!n) {
+      el.innerHTML = `<div class="empty"><div class="big">∿</div>
+        <div style="font-size:14.5px;font-weight:600;color:var(--text-soft);">No divers found yet</div>
+        <div style="font-size:13px;color:var(--text-quiet);margin-top:4px;">Try a wider radius, add more home spots, or post a dive so people can find you.</div></div>`;
+      return;
+    }
+    moreBtn?.remove();
+    const rows = r.divers.map(diverRow).join('');
+    if (append) el.insertAdjacentHTML('beforeend', rows); else el.innerHTML = rows;
+    if (r.has_more) {
+      const left = n - (shown + r.divers.length);
+      el.insertAdjacentHTML('beforeend', `<button class="btn btn-secondary w-full mt-3" id="moreDivers" type="button">Show more divers (${left} more)</button>`);
+      document.getElementById('moreDivers').onclick = () => loadDivers(true);
+    }
+  } catch {
+    if (append && moreBtn) { moreBtn.disabled = false; moreBtn.textContent = 'Try again'; return; }
+    countEl.textContent = ''; el.innerHTML = '<div class="text-muted text-sm">Failed to load</div>';
+  }
+}
+['fRadius', 'fCert'].forEach(id => document.getElementById(id).onchange = () => loadDivers());
+let depthTimer; document.getElementById('fDepth').oninput = () => { clearTimeout(depthTimer); depthTimer = setTimeout(() => loadDivers(), 350); };
 
 // ─── Looking for a buddy ─────────────────────────────────────────────────────
 
