@@ -1,5 +1,11 @@
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
+// Thrown by Auth.require() once it has started the redirect to sign-in. It
+// stops the calling page's script, so nothing runs (or fails) with no user.
+// It isn't a real error, so keep it out of the console.
+const SIGN_IN_REDIRECT = new Error('Redirecting to sign in');
+window.addEventListener('error', e => { if (e.error === SIGN_IN_REDIRECT) e.preventDefault(); });
+
 const Auth = {
   getToken: () => localStorage.getItem('surface_token'),
   getUser:  () => { try { return JSON.parse(localStorage.getItem('surface_user')); } catch { return null; } },
@@ -15,7 +21,7 @@ const Auth = {
   logout() { this.clear(); location.href = '/?login'; },
   require() {
     const user = this.getUser();
-    if (!user || !this.getToken()) { location.href = '/?login'; return null; }
+    if (!user || !this.getToken()) { location.href = '/?login'; throw SIGN_IN_REDIRECT; }
     return user;
   },
 };
