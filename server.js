@@ -482,8 +482,15 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const filePath = (pathname === '/' || pathname === '/index.html')
-    ? path.join(PUBLIC, 'login.html')
+  // Sign-in and sign-up are popups on the homepage now; keep the old addresses working.
+  const moved = { '/login.html': '/?login', '/register.html': '/?signup' };
+  if (moved[pathname]) {
+    res.writeHead(302, { Location: moved[pathname] });
+    return res.end();
+  }
+
+  const filePath = pathname === '/'
+    ? path.join(PUBLIC, 'index.html')
     : path.join(PUBLIC, pathname);
 
   serveFile(res, filePath);

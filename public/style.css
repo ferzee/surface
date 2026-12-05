@@ -317,20 +317,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 @media (max-width: 380px) { .grid-3 { gap: 8px; } }
 
-/* ── Auth pages ──────────────────────────────────────────────────────────── */
-.auth-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
-.auth-box { width: 100%; max-width: 400px; }
-.auth-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; }
-.auth-brand-icon {
-  width: 40px; height: 40px; border-radius: 12px;
-  background: var(--brand-grad);
-  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
-.auth-brand-name { font-family: var(--font-display); font-weight: var(--brand-weight); letter-spacing: var(--display-tracking); font-size: calc(var(--brand-size) * 1.4); color: var(--text); line-height: 1; }
-.auth-card { background: var(--surface); border-radius: var(--r-modal); padding: 30px; border: 1px solid var(--card-line); box-shadow: var(--modal-shadow); }
-@media (max-width: 420px) { .auth-card { padding: 24px 20px; } }
-.auth-heading { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); font-size: 26px; color: var(--text); margin-bottom: 6px; }
-
 /* ── Loading skeleton ────────────────────────────────────────────────────── */
 @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.45} }
 .skeleton { background: var(--fill-2); border-radius: 10px; animation: pulse 1.5s ease-in-out infinite; }

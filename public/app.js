@@ -11,10 +11,11 @@ const Auth = {
     localStorage.removeItem('surface_token');
     localStorage.removeItem('surface_user');
   },
-  logout() { this.clear(); location.href = '/login.html'; },
+  // Sign-in lives in a popup on the homepage; /?login opens it.
+  logout() { this.clear(); location.href = '/?login'; },
   require() {
     const user = this.getUser();
-    if (!user || !this.getToken()) { location.href = '/login.html'; return null; }
+    if (!user || !this.getToken()) { location.href = '/?login'; return null; }
     return user;
   },
 };
