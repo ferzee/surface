@@ -60,6 +60,12 @@ DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Surface <noreply@surf
 # Where new user reports are emailed (optional; they're always in the admin).
 SURFACE_REPORTS_EMAIL = os.environ.get('SURFACE_REPORTS_EMAIL', '')
 
+# Request header that holds the visitor's real IP address when the app runs
+# behind a proxy, in request.META form (e.g. HTTP_X_REAL_IP). Empty means
+# REMOTE_ADDR. Only set it if the proxy always sets that header, or visitors
+# could fake their address. Used to rate-limit password reset requests.
+SURFACE_CLIENT_IP_HEADER = os.environ.get('SURFACE_CLIENT_IP_HEADER', '')
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',

@@ -1,11 +1,13 @@
 import json
 import re
+from datetime import timedelta
 
 from django.core import mail
-from django.test import TestCase
+from django.utils import timezone
+from django.test import TestCase, override_settings
 
 from .auth import create_reset_token, create_token
-from .models import Comment, Dive, Message, Post, Report, User
+from .models import Comment, Dive, Message, PasswordResetRequest, Post, Report, User
 from .tests_nearby import Api, make_user
 
 
@@ -97,6 +99,49 @@ class PasswordResetTests(TestCase):
         legacy = _encode({'u': user.id, 'e': int(time.time() * 1000) + 60_000})
         r = self.client.get('/api/users/me', HTTP_AUTHORIZATION=f'Bearer {legacy}')
         self.assertEqual(r.status_code, 200)
+
+
+class PasswordResetRateLimitTests(TestCase):
+    def forgot(self, email, ip='10.0.0.1', **extra):
+        return self.client.post('/api/auth/forgot', data=json.dumps({'email': email}),
+                                content_type='application/json', REMOTE_ADDR=ip, **extra)
+
+    def test_at_most_three_emails_per_address_per_hour_without_revealing_it(self):
+        make_user('ana')
+        answers = [self.forgot('ana@example.com', ip=f'10.0.0.{i}') for i in range(5)]
+        self.assertEqual({(r.status_code, r.content) for r in answers}, {(200, answers[0].content)})
+        self.assertEqual(len(mail.outbox), 3)
+
+    def test_at_most_ten_requests_per_ip_per_hour(self):
+        for i in range(10):
+            self.assertEqual(self.forgot(f'person{i}@example.com').status_code, 200)
+        self.assertEqual(self.forgot('another@example.com').status_code, 429)
+        self.assertEqual(self.forgot('another@example.com', ip='10.0.0.2').status_code, 200)
+
+    def test_limits_reset_after_an_hour_and_old_rows_are_removed(self):
+        make_user('ana')
+        for _ in range(3):
+            self.forgot('ana@example.com')
+        PasswordResetRequest.objects.update(created_at=timezone.now() - timedelta(hours=2))
+        self.forgot('ana@example.com')
+        self.assertEqual(len(mail.outbox), 4)
+        PasswordResetRequest.objects.update(created_at=timezone.now() - timedelta(days=2))
+        self.forgot('ana@example.com')
+        self.assertEqual(PasswordResetRequest.objects.count(), 1)
+
+    def test_stores_no_plain_email_or_ip(self):
+        self.forgot('ana@example.com', ip='203.0.113.7')
+        row = PasswordResetRequest.objects.get()
+        self.assertNotIn('ana', row.email_hash)
+        self.assertNotIn('203.0', row.ip_hash)
+
+    @override_settings(SURFACE_CLIENT_IP_HEADER='HTTP_X_REAL_IP')
+    def test_uses_proxy_header_when_configured(self):
+        # Behind a proxy every request has the proxy's REMOTE_ADDR; the header tells visitors apart.
+        for i in range(10):
+            self.forgot(f'p{i}@example.com', HTTP_X_REAL_IP='198.51.100.1')
+        self.assertEqual(self.forgot('x@example.com', HTTP_X_REAL_IP='198.51.100.1').status_code, 429)
+        self.assertEqual(self.forgot('x@example.com', HTTP_X_REAL_IP='198.51.100.2').status_code, 200)
 
 
 class ReportTests(Api, TestCase):

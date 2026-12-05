@@ -64,6 +64,11 @@ def _pw_fingerprint(password_hash):
     return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
 
 
+def keyed_hash(kind, value):
+    """A one-way hash of value that can't be reversed without the secret, e.g. for IP addresses."""
+    return hmac.new(_secret() + b'|' + kind.encode(), value.encode(), hashlib.sha256).hexdigest()
+
+
 def create_reset_token(user):
     return _encode({'u': user.id, 'h': _pw_fingerprint(user.password_hash),
                     'e': int(time.time() * 1000) + RESET_TTL_MS}, RESET_PURPOSE)

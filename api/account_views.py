@@ -10,8 +10,8 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from .auth import check_password, create_reset_token, hash_password, user_for_reset_token
-from .models import Comment, Message, Post, Report, User
+from .auth import check_password, create_reset_token, hash_password, keyed_hash, user_for_reset_token
+from .models import Comment, Message, PasswordResetRequest, Post, Report, User
 from .views import PUBLIC_DIR, body, require_auth
 
 log = logging.getLogger(__name__)
@@ -47,13 +47,39 @@ If you didn't ask for this, you can ignore this email. Your password won't chang
 Surface"""
 
 
+# At most this many reset emails per address, and requests per IP address, per hour.
+RESET_LIMIT_PER_EMAIL = 3
+RESET_LIMIT_PER_IP = 10
+RESET_WINDOW = timedelta(hours=1)
+
+
+def client_ip(request):
+    header = getattr(settings, 'SURFACE_CLIENT_IP_HEADER', '')
+    ip = request.META.get(header, '') if header else ''
+    # X-Forwarded-For style headers can hold a list; the first entry is the client.
+    return ip.split(',')[0].strip() or request.META.get('REMOTE_ADDR', '')
+
+
 @csrf_exempt
 def forgot_password(request):
-    """POST {"email": "..."}. Always answers the same way, so it can't be used to find out who has an account."""
+    """POST {"email": "..."}. Always answers the same way, so it can't be used to find out who has an account.
+
+    Rate-limited per IP address (answers 429) and per email address (quietly
+    sends nothing more, so the answer still doesn't reveal anything).
+    """
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
     email = (body(request).get('email') or '').strip().lower()
-    user = User.objects.filter(email=email).first() if email else None
+    now = timezone.now()
+    PasswordResetRequest.objects.filter(created_at__lt=now - timedelta(days=1)).delete()
+    recent = PasswordResetRequest.objects.filter(created_at__gte=now - RESET_WINDOW)
+    ip_hash = keyed_hash('ip', client_ip(request))
+    if recent.filter(ip_hash=ip_hash).count() >= RESET_LIMIT_PER_IP:
+        return JsonResponse({'error': 'Too many reset requests. Please wait an hour and try again.'}, status=429)
+    email_hash = keyed_hash('email', email)
+    over_email_limit = recent.filter(email_hash=email_hash).count() >= RESET_LIMIT_PER_EMAIL
+    PasswordResetRequest.objects.create(email_hash=email_hash, ip_hash=ip_hash)
+    user = User.objects.filter(email=email).first() if email and not over_email_limit else None
     if user:
         link = request.build_absolute_uri('/?reset=' + create_reset_token(user))
         try:

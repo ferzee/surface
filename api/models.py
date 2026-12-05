@@ -245,3 +245,16 @@ class Report(models.Model):
     class Meta:
         db_table = 'reports'
         ordering = ['-created_at']
+
+
+class PasswordResetRequest(models.Model):
+    """One "forgot password" request, kept for a day to rate-limit them.
+
+    The email address and IP address are stored only as keyed hashes.
+    """
+    email_hash = models.CharField(max_length=64, db_index=True)
+    ip_hash = models.CharField(max_length=64, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = 'password_reset_requests'
