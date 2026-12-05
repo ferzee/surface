@@ -105,14 +105,18 @@
     .signup-alt a { color: #0A7EA0; font-weight: 600; }
     .signup-legal { font-size: 12.5px; line-height: 1.5; color: #6E8C97; text-align: center; margin-top: 12px; }
     .signup-legal a { color: #4D6770; text-decoration: underline; }
+    .signup-check { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; color: #2E4650; margin: 2px 0 14px; cursor: pointer; line-height: 1.45; }
+    .signup-check input { width: 17px; height: 17px; margin: 1px 0 0; accent-color: #0A7EA0; flex-shrink: 0; }
+    .signup-notice { font-size: 13.5px; color: #05603A; background: #ECFDF3; border-radius: 10px; padding: 9px 12px; margin-bottom: 12px; line-height: 1.5; }
+    .signup-forgot { display: block; text-align: right; font-size: 13px; color: #0A7EA0; font-weight: 600; margin: -6px 0 14px; }
     @media (prefers-reduced-motion: reduce) { .signup-dialog[open] { animation: none; } }
   </style>
 </head>
 <body>
 <script src="/app.js"></script>
 <script>
-  // Redirect logged-in users straight to their feed
-  if (Auth.getToken()) location.replace('/feed.html');
+  // Redirect logged-in users straight to their feed (but let a password reset link through)
+  if (Auth.getToken() && !new URLSearchParams(location.search).has('reset')) location.replace('/feed.html');
 </script>
 
 <!-- ═══════════════════ NAV ═══════════════════ -->
@@ -600,6 +604,8 @@
       <input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
     <label class="signup-field"><span>Password</span>
       <input type="password" name="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required></label>
+    <!-- Minimum age: keep in step with MIN_AGE in api/views.py and the legal pages -->
+    <label class="signup-check"><input type="checkbox" name="age" required> <span>I'm 16 or older</span></label>
     <div data-err role="alert"></div>
     <button type="submit" class="btn-primary-hero signup-submit">Create account</button>
     <p class="signup-legal">By creating an account you agree to our <a href="/terms.html">Terms</a> and <a href="/safety.html">Safety policy</a>, and you've read our <a href="/privacy.html">Privacy policy</a>.</p>
@@ -616,10 +622,44 @@
       <input type="text" name="email" autocomplete="username" placeholder="you@example.com or alice" required></label>
     <label class="signup-field"><span>Password</span>
       <input type="password" name="password" autocomplete="current-password" placeholder="••••••••" required></label>
+    <a href="/?forgot" class="signup-forgot" data-auth="forgot">Forgot password?</a>
     <div data-err role="alert"></div>
     <button type="submit" class="btn-primary-hero signup-submit">Sign in</button>
   </form>
   <p class="signup-alt">New to Surface? <a href="/?signup" data-auth="signup">Create an account</a></p>
+</dialog>
+
+<dialog id="forgotDialog" class="signup-dialog" aria-labelledby="forgotTitle">
+  <button type="button" class="signup-close" data-close aria-label="Close">×</button>
+  <h2 id="forgotTitle">Reset your password</h2>
+  <p class="sub">Enter the email address on your account and we'll send you a link to choose a new password.</p>
+  <div data-done hidden role="status"></div>
+  <form id="forgotForm" novalidate>
+    <label class="signup-field"><span>Email</span>
+      <input type="email" name="email" autocomplete="email" placeholder="you@example.com" required></label>
+    <div data-err role="alert"></div>
+    <button type="submit" class="btn-primary-hero signup-submit">Send reset link</button>
+  </form>
+  <p class="signup-alt">Remembered it? <a href="/?login" data-auth="login">Sign in</a></p>
+</dialog>
+
+<dialog id="resetDialog" class="signup-dialog" aria-labelledby="resetTitle">
+  <button type="button" class="signup-close" data-close aria-label="Close">×</button>
+  <h2 id="resetTitle">Choose a new password</h2>
+  <p class="sub">You'll be signed out on all your devices, then you can sign in with the new password.</p>
+  <form id="resetForm" novalidate>
+    <label class="signup-field"><span>New password</span>
+      <input type="password" name="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required></label>
+    <div data-err role="alert"></div>
+    <button type="submit" class="btn-primary-hero signup-submit">Set new password</button>
+  </form>
+  <p class="signup-alt">Link expired? <a href="/?forgot" data-auth="forgot">Send a new one</a></p>
+</dialog>
+
+<dialog id="deletedDialog" class="signup-dialog" aria-labelledby="deletedTitle">
+  <button type="button" class="signup-close" data-close aria-label="Close">×</button>
+  <h2 id="deletedTitle">Your account is deleted</h2>
+  <p class="sub" style="margin-bottom:0;">Your profile, dives, posts and messages are gone. Thanks for diving with Surface, and stay safe out there.</p>
 </dialog>
 
 <script>
@@ -632,9 +672,11 @@
         if (!f.username.value.trim() || !f.email.value.trim() || !f.password.value) return 'Please fill in all fields.';
         if (!f.email.checkValidity()) return 'Please enter a valid email address.';
         if (f.password.value.length < 6) return 'Password must be at least 6 characters.';
+        if (!f.age.checked) return "Please confirm you're 16 or older.";
       },
       send: f => api.post('/auth/register', {
-        username: f.username.value.trim(), email: f.email.value.trim(), password: f.password.value }),
+        username: f.username.value.trim(), email: f.email.value.trim(), password: f.password.value,
+        age_confirmed: f.age.checked }),
       failed: 'Registration failed. Please try again.',
     },
     login: {
@@ -644,7 +686,39 @@
       send: f => api.post('/auth/login', { email: f.email.value.trim(), password: f.password.value }),
       failed: 'Sign in failed. Please try again.',
     },
+    forgot: {
+      dialog: document.getElementById('forgotDialog'),
+      busy: 'Sending…',
+      validate: f => { if (!f.email.checkValidity() || !f.email.value.trim()) return 'Please enter a valid email address.'; },
+      send: f => api.post('/auth/forgot', { email: f.email.value.trim() }),
+      // The answer is the same whether or not the address has an account.
+      done: (data, f, dialog) => {
+        const msg = dialog.querySelector('[data-done]');
+        msg.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = 'signup-notice';
+        div.textContent = `If ${f.email.value.trim()} has a Surface account, we've emailed it a reset link. It works for an hour. Check your spam folder if it doesn't arrive.`;
+        msg.appendChild(div);
+        msg.hidden = false;
+        f.hidden = true;
+      },
+      failed: 'Could not send the email. Please try again.',
+    },
+    reset: {
+      dialog: document.getElementById('resetDialog'),
+      busy: 'Saving…',
+      validate: f => { if (f.password.value.length < 6) return 'Password must be at least 6 characters.'; },
+      send: f => api.post('/auth/reset', { token: resetToken, password: f.password.value }),
+      done: () => {
+        Auth.clear();
+        open('login', 'Your password is changed. Sign in with your new password.');
+      },
+      failed: 'Could not change your password. Please try again.',
+    },
+    deleted: { dialog: document.getElementById('deletedDialog') },
   };
+  const params = new URLSearchParams(location.search);
+  const resetToken = params.get('reset');
   if (typeof HTMLDialogElement !== 'function') return;
 
   const showError = (dialog, msg) => {
@@ -657,12 +731,25 @@
     el.appendChild(div);
   };
 
-  const open = name => {
+  const open = (name, notice) => {
     Object.values(POPUPS).forEach(p => p.dialog.open && p.dialog.close());
     const { dialog } = POPUPS[name];
-    showError(dialog, '');
+    const form = dialog.querySelector('form');
+    if (form) {
+      showError(dialog, '');
+      form.hidden = false;
+      const done = dialog.querySelector('[data-done]');
+      if (done) done.hidden = true;
+      if (notice) {
+        const div = document.createElement('div');
+        div.className = 'signup-notice';
+        div.setAttribute('role', 'status');
+        div.textContent = notice;
+        dialog.querySelector('[data-err]').appendChild(div);
+      }
+    }
     dialog.showModal();
-    dialog.querySelector('input').focus();
+    (dialog.querySelector('form input') || dialog.querySelector('[data-close]')).focus();
   };
 
   document.querySelectorAll('[data-auth]').forEach(link => link.addEventListener('click', e => {
@@ -672,8 +759,9 @@
   }));
 
   // /?login and /?signup (links opened in a new tab, the app's sign-in redirect,
-  // and the old /login.html and /register.html addresses) open the popup on load.
-  const fromUrl = ['login', 'signup'].find(k => new URLSearchParams(location.search).has(k));
+  // and the old /login.html and /register.html addresses) open the popup on load,
+  // as do /?forgot, /?reset=<token> (the emailed link) and /?deleted (after deleting an account).
+  const fromUrl = ['login', 'signup', 'forgot', 'reset', 'deleted'].find(k => params.has(k));
   if (fromUrl) open(fromUrl);
 
   Object.values(POPUPS).forEach(p => {
@@ -681,15 +769,16 @@
     dialog.addEventListener('close', () => {
       if (fromUrl && location.search) history.replaceState(null, '', location.pathname + location.hash);
     });
-    const form = dialog.querySelector('form');
-    const submit = form.querySelector('[type=submit]');
-    const label = submit.textContent;
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     // Close when clicking the dimmed backdrop (outside the dialog box)
     dialog.addEventListener('click', e => {
       const r = dialog.getBoundingClientRect();
       if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dialog.close();
     });
+    const form = dialog.querySelector('form');
+    if (!form) return;
+    const submit = form.querySelector('[type=submit]');
+    const label = submit.textContent;
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const problem = p.validate(form);
@@ -699,6 +788,12 @@
       submit.textContent = p.busy;
       try {
         const data = await p.send(form);
+        if (p.done) {
+          p.done(data, form, dialog);
+          submit.disabled = false;
+          submit.textContent = label;
+          return;
+        }
         Auth.set(data.user, data.token);
         location.href = '/feed.html';
       } catch (err) {

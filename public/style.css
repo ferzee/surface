@@ -348,3 +348,7 @@ html[data-theme="dark"] .leaflet-control-attribution a { color: var(--accent); }
 html[data-theme="dark"] .leaflet-popup-content-wrapper, html[data-theme="dark"] .leaflet-popup-tip { background: var(--surface); color: var(--text); }
 html { background: var(--bg-solid); }
 .nav-theme-btn svg { width: 19px; height: 19px; }
+
+/* Anchor links glide instead of jumping, unless the visitor prefers less motion. */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

@@ -57,6 +57,8 @@ if EMAIL_HOST:
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Surface <noreply@surface.app>')
+# Where new user reports are emailed (optional; they're always in the admin).
+SURFACE_REPORTS_EMAIL = os.environ.get('SURFACE_REPORTS_EMAIL', '')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
