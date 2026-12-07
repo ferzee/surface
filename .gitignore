@@ -20,3 +20,6 @@ staticfiles/
 
 # Local-only notes (e.g. test account credentials)
 *.local.txt
+
+# User-uploaded avatars (not in the database; back them up separately)
+public/avatars/*

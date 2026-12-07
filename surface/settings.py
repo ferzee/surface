@@ -120,7 +120,10 @@ if DB_CREDENTIALS_FILE.exists():
             'PASSWORD': _db_credentials['PASSWORD'],
             'HOST': _db_credentials['HOST'],
             'PORT': _db_credentials.get('PORT', ''),
-            'OPTIONS': {'charset': 'utf8mb4'},
+            'OPTIONS': {
+                'charset': 'utf8mb4',
+                'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+            },
         }
     }
 elif not DEBUG:
