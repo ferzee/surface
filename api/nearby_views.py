@@ -213,6 +213,8 @@ def spot_home(request, id):
 
 # ── Divers near you ──────────────────────────────────────────────────────────
 
+NEARBY_PAGE_SIZE = 50
+
 @require_auth
 def nearby(request):
     uid = request.user_id
@@ -261,11 +263,19 @@ def nearby(request):
         rows.append((u, dist, spots_in_common, ds, certs))
 
     rows.sort(key=lambda r: (-len(r[2]), r[1] if r[1] is not None else float('inf'), r[0].username.lower()))
-    rows = rows[:50]
+    total = len(rows)
+    try:
+        offset = max(0, int(request.GET.get('offset') or 0))
+    except ValueError:
+        offset = 0
+    rows = rows[offset:offset + NEARBY_PAGE_SIZE]
     status = _buddy_status(uid, [r[0].id for r in rows])
     return JsonResponse({
         'needs_setup': False,
         'radius': radius,
+        'total': total,
+        'offset': offset,
+        'has_more': offset + len(rows) < total,
         'divers': [{
             **_mini_user(u),
             'home_area': u.home_area,

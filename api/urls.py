@@ -1,10 +1,12 @@
 from django.urls import path
-from . import nearby_views, views
+from . import account_views, nearby_views, views
 
 urlpatterns = [
     # Auth
     path('auth/register', views.register),
     path('auth/login', views.login),
+    path('auth/forgot', account_views.forgot_password),
+    path('auth/reset', account_views.reset_password),
     # Users
     path('users/me/avatar', views.upload_avatar),
     path('users/me', views.me),
@@ -46,4 +48,6 @@ urlpatterns = [
     path('buddy-posts/<int:id>/reply', nearby_views.buddy_post_reply),
     path('blocks', nearby_views.blocks),
     path('blocks/<int:user_id>', nearby_views.block_user),
+    # Reports
+    path('reports', account_views.reports),
 ]

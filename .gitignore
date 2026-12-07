@@ -17,3 +17,6 @@ venv/
 
 # Django
 staticfiles/
+
+# Local-only notes (e.g. test account credentials)
+*.local.txt

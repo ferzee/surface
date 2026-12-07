@@ -84,3 +84,20 @@ class BuddyPostReplyAdmin(admin.ModelAdmin):
 class BlockAdmin(admin.ModelAdmin):
     list_display = ('blocker', 'blocked', 'created_at')
     search_fields = ('blocker__username', 'blocked__username')
+
+
+from .models import Report  # noqa: E402
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = ('created_at', 'status', 'reason', 'kind', 'reported_username', 'reporter', 'short_content')
+    list_filter = ('status', 'reason', 'kind')
+    list_editable = ('status',)
+    search_fields = ('reported_username', 'reporter__username', 'content', 'details')
+    readonly_fields = ('reporter', 'reported_user', 'reported_username', 'kind', 'object_id',
+                       'content', 'reason', 'details', 'created_at')
+
+    @admin.display(description='Content')
+    def short_content(self, obj):
+        return (obj.content[:80] + '…') if len(obj.content) > 80 else obj.content

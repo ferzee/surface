@@ -1,5 +1,11 @@
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
+// Thrown by Auth.require() once it has started the redirect to sign-in. It
+// stops the calling page's script, so nothing runs (or fails) with no user.
+// It isn't a real error, so keep it out of the console.
+const SIGN_IN_REDIRECT = new Error('Redirecting to sign in');
+window.addEventListener('error', e => { if (e.error === SIGN_IN_REDIRECT) e.preventDefault(); });
+
 const Auth = {
   getToken: () => localStorage.getItem('surface_token'),
   getUser:  () => { try { return JSON.parse(localStorage.getItem('surface_user')); } catch { return null; } },
@@ -11,10 +17,11 @@ const Auth = {
     localStorage.removeItem('surface_token');
     localStorage.removeItem('surface_user');
   },
-  logout() { this.clear(); location.href = '/login.html'; },
+  // Sign-in lives in a popup on the homepage; /?login opens it.
+  logout() { this.clear(); location.href = '/?login'; },
   require() {
     const user = this.getUser();
-    if (!user || !this.getToken()) { location.href = '/login.html'; return null; }
+    if (!user || !this.getToken()) { location.href = '/?login'; throw SIGN_IN_REDIRECT; }
     return user;
   },
 };
@@ -39,7 +46,7 @@ const api = {
   get(path)        { return this.request('GET',    path); },
   post(path, body) { return this.request('POST',   path, body); },
   put(path, body)  { return this.request('PUT',    path, body); },
-  del(path)        { return this.request('DELETE', path); },
+  del(path, body)  { return this.request('DELETE', path, body); },
   async upload(path, formData) {
     const headers = {};
     const token = Auth.getToken();
@@ -433,6 +440,121 @@ function openDiveLogger(onLogged) {
       errEl.innerHTML = `<div class="alert-error">${e.error || 'Failed to log dive'}</div>`;
       submitBtn.disabled = false;
       submitBtn.textContent = 'Save dive';
+    }
+  });
+}
+
+// ─── Popups: keyboard and focus ───────────────────────────────────────────────
+// Every .modal-overlay on the signed-in pages behaves like the homepage popups:
+// it is announced as a dialog, focus moves into it, Escape closes it, and focus
+// returns to where it was when it closes.
+
+(() => {
+  const opener = new WeakMap();
+  const focusable = 'input:not([type=hidden]):not([disabled]), textarea, select, button:not(.modal-close):not([disabled]), a[href]';
+  new MutationObserver(records => {
+    for (const r of records) {
+      r.addedNodes.forEach(n => {
+        if (!(n instanceof HTMLElement) || !n.classList.contains('modal-overlay')) return;
+        const box = n.querySelector('.modal');
+        if (box) {
+          box.setAttribute('role', 'dialog');
+          box.setAttribute('aria-modal', 'true');
+          const title = box.querySelector('.modal-title');
+          if (title) { title.id ||= 'modal-title-' + Math.random().toString(36).slice(2); box.setAttribute('aria-labelledby', title.id); }
+        }
+        opener.set(n, document.activeElement);
+        requestAnimationFrame(() => (n.querySelector('[autofocus]') || n.querySelector(focusable))?.focus({ preventScroll: true }));
+      });
+      r.removedNodes.forEach(n => {
+        if (n instanceof HTMLElement && n.classList.contains('modal-overlay')) {
+          const el = opener.get(n);
+          if (el && el.isConnected) el.focus({ preventScroll: true });
+        }
+      });
+    }
+  }).observe(document.body, { childList: true });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const overlays = document.querySelectorAll('body > .modal-overlay');
+    const top = overlays[overlays.length - 1];
+    if (!top) return;
+    e.preventDefault();
+    // The popups close on a click on the backdrop or on their close/cancel button.
+    const closeBtn = top.querySelector('.modal-close, [data-close]');
+    if (closeBtn) closeBtn.click(); else top.click();
+  });
+})();
+
+// ─── Report ───────────────────────────────────────────────────────────────────
+
+const REPORT_REASONS = [
+  ['unsafe',     'Encourages unsafe diving'],
+  ['harassment', 'Harassment or threats'],
+  ['fake',       'Fake profile or false claims about training'],
+  ['spam',       'Spam or scam'],
+  ['privacy',    'Shares private information'],
+  ['other',      'Something else'],
+];
+const REPORT_WHAT = { user: 'profile', post: 'post', comment: 'comment', message: 'message' };
+
+// kind: 'user' | 'post' | 'comment' | 'message'; id: that object's id.
+function openReport(kind, id, username) {
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <span class="modal-title">Report ${REPORT_WHAT[kind]}</span>
+        <button class="modal-close" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="reportForm">
+        <p style="font-size:14px;color:var(--text-muted);margin:-8px 0 16px;line-height:1.5;">
+          Tell us what's wrong with ${username ? `<strong style="color:var(--text);">${esc(username)}</strong>'s ` : 'this '}${REPORT_WHAT[kind]}. Reports are confidential: they won't know who reported them.</p>
+        <fieldset style="border:0;padding:0;margin:0 0 14px;">
+          <legend class="label">Reason</legend>
+          ${REPORT_REASONS.map(([v, l]) => `<label style="display:flex;align-items:center;gap:9px;padding:7px 0;font-size:14.5px;color:var(--text-2);cursor:pointer;">
+            <input type="radio" name="reason" value="${v}" required> ${l}</label>`).join('')}
+        </fieldset>
+        <div class="form-group">
+          <label class="label" for="reportDetails">Anything else we should know? <span class="text-muted" style="font-weight:400;">(optional)</span></label>
+          <textarea class="input" id="reportDetails" rows="3" maxlength="2000"></textarea>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-quiet);margin:0 0 4px;">If someone is in danger, call your local emergency number first. You can also block them from their profile.</p>
+        <div id="reportErr"></div>
+        <div class="flex gap-2 mt-3">
+          <button class="btn btn-secondary flex-1" type="button" data-close>Cancel</button>
+          <button class="btn btn-primary flex-1" type="submit">Send report</button>
+        </div>
+      </form>
+    </div>`;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelectorAll('.modal-close, [data-close]').forEach(b => b.onclick = close);
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  overlay.querySelector('#reportForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = e.submitter || overlay.querySelector('[type=submit]');
+    const err = overlay.querySelector('#reportErr');
+    err.innerHTML = '';
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      await api.post('/reports', {
+        kind, id,
+        reason: new FormData(e.target).get('reason'),
+        details: overlay.querySelector('#reportDetails').value,
+      });
+      overlay.querySelector('.modal').innerHTML = `
+        <div class="modal-header"><span class="modal-title">Thanks for telling us</span><button class="modal-close" type="button" aria-label="Close">✕</button></div>
+        <p style="font-size:14.5px;color:var(--text-2);line-height:1.55;margin:0 0 18px;">We'll review your report. If they break our <a href="/safety.html" style="color:var(--accent);">safety policy</a>, we'll remove the content or close their account.</p>
+        <button class="btn btn-primary w-full" type="button" data-close>Done</button>`;
+      overlay.querySelectorAll('.modal-close, [data-close]').forEach(b => b.onclick = close);
+      overlay.querySelector('[data-close]').focus();
+    } catch (ex) {
+      err.innerHTML = `<div class="alert-error">${esc(ex.error || 'Could not send the report')}</div>`;
+      btn.disabled = false; btn.textContent = 'Send report';
     }
   });
 }

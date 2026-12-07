@@ -22,6 +22,10 @@ class User(models.Model):
     disciplines = models.TextField(default='[]', blank=True)
     comfort_depth = models.IntegerField(null=True, blank=True)
     discoverable = models.BooleanField(default=True)
+    # When the user confirmed the minimum age at sign-up (null for older accounts).
+    age_confirmed_at = models.DateTimeField(null=True, blank=True)
+    # Part of every sign-in token; bumping it (password reset) signs out all devices.
+    token_version = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -205,3 +209,52 @@ class Block(models.Model):
     class Meta:
         db_table = 'blocks'
         unique_together = [('blocker', 'blocked')]
+
+
+# ── Reports ──────────────────────────────────────────────────────────────────
+
+class Report(models.Model):
+    """A member reporting another member, a post, a comment or a message.
+
+    The reported text and username are copied in, so the report stays readable
+    after the content or either account is deleted.
+    """
+    REASONS = [
+        ('unsafe', 'Encourages unsafe diving'),
+        ('harassment', 'Harassment or threats'),
+        ('fake', 'Fake profile or false claims'),
+        ('spam', 'Spam or scam'),
+        ('privacy', 'Shares private information'),
+        ('other', 'Something else'),
+    ]
+    KINDS = [('user', 'Profile'), ('post', 'Post'), ('comment', 'Comment'), ('message', 'Message')]
+    STATUSES = [('open', 'Open'), ('resolved', 'Resolved'), ('dismissed', 'Dismissed')]
+    reporter = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='reports_made', db_column='reporter_id')
+    reported_user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name='reports_received', db_column='reported_user_id')
+    reported_username = models.CharField(max_length=150, default='', blank=True)
+    kind = models.CharField(max_length=10, choices=KINDS)
+    object_id = models.IntegerField(null=True, blank=True)
+    content = models.TextField(default='', blank=True)
+    reason = models.CharField(max_length=20, choices=REASONS)
+    details = models.TextField(default='', blank=True)
+    status = models.CharField(max_length=10, choices=STATUSES, default='open')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'reports'
+        ordering = ['-created_at']
+
+
+class PasswordResetRequest(models.Model):
+    """One "forgot password" request, kept for a day to rate-limit them.
+
+    The email address and IP address are stored only as keyed hashes.
+    """
+    email_hash = models.CharField(max_length=64, db_index=True)
+    ip_hash = models.CharField(max_length=64, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = 'password_reset_requests'

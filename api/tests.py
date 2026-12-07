@@ -34,3 +34,14 @@ class ServePublicTraversalTests(SimpleTestCase):
 
     def test_missing_file_is_404(self):
         self.assertEqual(self.client.get('/nope.html').status_code, 404)
+
+
+class MovedAuthPagesTests(SimpleTestCase):
+    """Sign-in and sign-up are homepage popups; the old pages redirect there."""
+
+    def test_old_pages_redirect_to_popups(self):
+        for old, new in [('/login.html', '/?login'), ('/register.html', '/?signup')]:
+            with self.subTest(old=old):
+                response = self.client.get(old)
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response['Location'], new)
